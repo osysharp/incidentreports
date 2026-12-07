@@ -1,0 +1,7 @@
+namespace Osysharp.IncidentReports;
+
+/// How the kit's pages write a moment.
+public static class IncidentWords {
+    /// "14 Jul 2026, 09:40".
+    public static string When(DateTime at) { return at.ToString("d MMM yyyy, HH:mm"); }
+}

@@ -1,0 +1,13 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+
+// Telling the people who must be told — a child's parents, an employee's next of kin, a client's carer — what happened
+// to somebody named in a report, and keeping their acknowledgement. They read what they were told, never the report.
+
+/// THE SEAM — who must be told when `person` is named in an incident. The app's classes are found, never wired: a
+/// guardianship kit's bridge answers "their guardians", an app may answer "their next of kin". Every implementation is
+/// asked, as the reviewer, and the answers are merged.
+public interface IIncidentContacts {
+  List<Principal> ContactsFor(Principal person);
+}

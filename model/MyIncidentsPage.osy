@@ -1,0 +1,27 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+// The kit's pages, served at its routes in every app that uses it — in the app's own shell and theme:
+//
+//     /incidents                       MyIncidentsPage           report one; your reports, actions, statements and notices
+//     /staff/incidents                 IncidentsDeskPage         the review desk
+//     /staff/incidents/register        IncidentRegisterPage      the register and its export
+//     /staff/incidents/setup           IncidentSetupPage         the categories and severities
+//
+// ⚑ AN APP TAKES ONE OVER by declaring a component of the same name — with a `[Route]` of its own it is served there
+//   instead; without one, the address is not served. The parts (`MyIncidents`, `ReportIncidentForm`, `IncidentsDesk`,
+//   `IncidentDetail`, `IncidentRegisterView`, `IncidentSetup`) are `[Composable]`: place them on a page of your own.
+//   Every colour, face and size is a theme token, so a look re-skins them.
+
+/// The signed-in person's side.
+[Route("/incidents")] [Layout(WorkspaceFrame)] [Authorize] [Render(CSR)] [Title("Incidents")]
+[Nav("Incidents", Order = 70)]
+public component MyIncidentsPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1000px") {
+      PageHead("Incidents", subtitle: "Report what happened. Only you and the people who review incidents can read your reports.");
+      MyIncidents();
+    }
+  }
+}

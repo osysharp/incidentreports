@@ -1,0 +1,8 @@
+namespace Osysharp.IncidentReports;
+
+/// What somebody was to an incident. ⚠ Appended, never inserted.
+public enum IncidentRole {
+  [Label("Hurt")] Injured,
+  [Label("Involved")] Involved,
+  [Label("Witness")] Witness,
+}

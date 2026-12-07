@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A closed report was re-opened for review.
+[Event("Incident re-opened")]
+public sealed class IncidentReopened { public IncidentReport Report; }

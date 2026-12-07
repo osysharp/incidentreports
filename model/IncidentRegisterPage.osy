@@ -1,0 +1,14 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The register.
+[Route("/staff/incidents/register")] [Layout(WorkspaceFrame)] [Authorize(ReviewsIncidents)] [Render(CSR)] [Title("Incident register")]
+public component IncidentRegisterPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1280px") {
+      PageHead("Incident register", subtitle: "Every incident in a period, one line each — and the file to send on.");
+      IncidentRegisterView();
+    }
+  }
+}

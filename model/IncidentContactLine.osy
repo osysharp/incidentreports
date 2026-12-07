@@ -1,0 +1,6 @@
+namespace Osysharp.IncidentReports;
+
+public class IncidentContactLine {
+  public Guid Id;
+  public string Name = "";
+}

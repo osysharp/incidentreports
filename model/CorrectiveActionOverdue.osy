@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// An action passed its due date and is still open.
+[Event("Corrective action overdue")]
+public sealed class CorrectiveActionOverdue { public CorrectiveAction Action; }

@@ -1,0 +1,21 @@
+namespace Osysharp.IncidentReports;
+
+/// One line of the register.
+public class IncidentRegisterRow {
+  public Guid Id;
+  public string Number = "";
+  public DateTime OccurredAt;
+  public DateTime ReportedAt;
+  public string Category = "";
+  public string Severity = "";
+  public int SeverityRank;
+  public string Location = "";
+  public string Description = "";
+  /// The people hurt, "Name (treatment)", joined.
+  public string Hurt = "";
+  public int DaysAway;
+  public string Status = "";
+  public string Authority = "";
+  public string ReportedBy = "";
+  public int OpenActions;
+}

@@ -1,0 +1,58 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The review desk: the figures, what waits for review, what is under review, what must go to an authority, actions
+/// running late — and one report open beside them. In a test: `Ui.Click("Open", within: "INC-00001")`.
+[Composable]
+[Authorize(ReviewsIncidents)]
+public component IncidentsDesk() {
+  IncidentDeskView view = new IncidentDeskView();
+  Guid open = Guid.Empty;
+  string openTitle = "";
+  string openDetail = "";
+
+  on mount { Load(); }
+  action Load() { view = IncidentDeskView.Now(); }
+  action Open(IncidentRow r) { open = r.Id; openTitle = r.Title; openDetail = r.Detail; }
+  action Close() { open = Guid.Empty; Load(); }
+
+  render {
+    Stack(gap: 6) {
+      Row(gap: 6, wrap: Wrapping.Wrap) {
+        Metric("waiting for review", text: view.Figures.Open.ToString());
+        Metric("under review", text: view.Figures.UnderReview.ToString());
+        Metric("due to an authority", text: view.Figures.AwaitingAuthority.ToString());
+        Metric("actions overdue", text: view.Figures.OverdueActions.ToString());
+      }
+      if (view.Figures.ByCategory.Count > 0) {
+        Text("Last 90 days — " + string.Join(" · ", view.Figures.ByCategory), fontSize: FontSize.Caption, color: Colors.TextMuted);
+      }
+      Stack(gap: 5, w: "100%") {
+          if (view.ToAuthority.Count > 0) { IncidentRows("Due to an authority", view.ToAuthority, "", Open); }
+          IncidentRows("Waiting for review", view.Open, "Nothing waits.", Open);
+          IncidentRows("Under review", view.UnderReview, "Nothing is under review.", Open);
+          if (view.OverdueActions.Count > 0) {
+            Stack(gap: 2) {
+              SectionLabel("Actions overdue");
+              Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: UiRole.List, label: "Actions overdue") {
+                foreach (var a in view.OverdueActions) {
+                  Row(gap: 3, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: a.What) {
+                    Stack(gap: 0, grow: 1, minW: "0") {
+                      Text(a.What, fontWeight: FontWeight.Medium);
+                      Text(a.About + " · " + a.Owner + " · due " + a.Due, fontSize: FontSize.Caption, color: Colors.Danger);
+                    }
+                  }
+                }
+              }
+            }
+          }
+      }
+    }
+    if (open != Guid.Empty) {
+      Dialog(openTitle, onDismiss: Close, subtitle: openDetail) {
+        IncidentDetail(open, onChanged: Load);
+      }
+    }
+  }
+}

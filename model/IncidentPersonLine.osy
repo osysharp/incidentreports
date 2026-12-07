@@ -1,0 +1,16 @@
+namespace Osysharp.IncidentReports;
+
+/// One person in a report, as a page shows them.
+public class IncidentPersonLine {
+  public Guid Id;
+  public string Name = "";
+  public string Role = "";
+  public bool Hurt;
+  public string Injury = "";
+  public string Care = "";
+  public string Statement = "";
+  /// The people who must be told about them and have not been — names, for the desk's "Tell" buttons.
+  public List<IncidentContactLine> ToTell = [];
+  /// Who has been told, and whether they acknowledged it — "Pia Varga · acknowledged 14 Jul".
+  public List<string> Told = [];
+}

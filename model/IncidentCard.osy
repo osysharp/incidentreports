@@ -1,0 +1,69 @@
+namespace Osysharp.IncidentReports;
+
+// What the pages read: one report as a card, with its people, files, actions and notices as the caller may see them.
+
+/// One report, as a page shows it — to its author, or (`Review` true) to a reviewer, with the review's own parts.
+public class IncidentCard {
+  public Guid Id;
+  public string Number = "";
+  public string Category = "";
+  public bool AsksAboutInjury;
+  public IncidentStatus Status = IncidentStatus.Open;
+  public string Severity = "";
+  public string When = "";
+  public string Where = "";
+  public string Description = "";
+  public string ImmediateAction = "";
+  public string ReportedBy = "";
+  public string Outcome = "";
+  public bool CanAdd;
+  public bool Review;
+  public string RootCause = "";
+  public string ReviewNotes = "";
+  /// "Due to HSE (RIDDOR) by 24 Jul 10:00", "Reported to HSE (RIDDOR) on 20 Jul · ref 1234", or "".
+  public string AuthorityLine = "";
+  public bool AuthorityOverdue;
+  public bool AwaitingAuthority;
+  public List<IncidentPersonLine> People = [];
+  public List<IncidentFileLine> Files = [];
+  public List<IncidentActionLine> Actions = [];
+
+  /// The report with id `id` as a card for the caller: its author's view, or a reviewer's with the review, the actions and who to tell.
+  public static IncidentCard OfReport(Guid id) {
+    var r = IncidentReport.Include(x => x.Category).Include(x => x.Severity).Include(x => x.Reporter).Single(x => x.Id == id);
+    var review = ReviewsIncidents;
+    var card = new IncidentCard {
+      Id = r.Id, Number = r.Number, Category = r.Category.Name, AsksAboutInjury = r.Category.AsksAboutInjury, Status = r.Status,
+      Severity = r.Severity == null ? "" : r.Severity!.Name, When = IncidentWords.When(r.OccurredAt), Where = r.Location,
+      Description = r.Description, ImmediateAction = r.ImmediateAction, ReportedBy = r.Reporter.DisplayName ?? "",
+      Outcome = review ? r.Outcome : r.OutcomeForReporter(), CanAdd = r.MayBeAddedTo(), Review = review,
+      RootCause = review ? r.RootCause : "", ReviewNotes = review ? r.ReviewNotes : "",
+      AwaitingAuthority = r.Reportable && r.ReportedToAuthorityAt == null,
+      AuthorityOverdue = r.Reportable && r.ReportedToAuthorityAt == null && r.AuthorityDueAt != null && r.AuthorityDueAt < DateTime.UtcNow,
+    };
+    var to = r.Authority == "" ? "the authority" : r.Authority;
+    if (r.Reportable) {
+      card.AuthorityLine = r.ReportedToAuthorityAt != null
+        ? "Reported to " + to + " on " + r.ReportedToAuthorityAt!.Value.ToString("d MMM yyyy") + " · ref " + r.AuthorityReference
+        : "Due to " + to + " by " + r.AuthorityDueAt!.Value.ToString("d MMM yyyy, HH:mm");
+    }
+    var notices = review ? r.Notices() : [];
+    foreach (var p in r.People()) {
+      var line = new IncidentPersonLine { Id = p.Id, Name = p.Name, Role = p.Role.Label, Hurt = p.Role == IncidentRole.Injured,
+                                          Injury = p.Injury, Statement = p.Statement,
+                                          Care = p.Role == IncidentRole.Injured ? p.Treatment.Label + (p.TreatmentNote != "" ? " — " + p.TreatmentNote : "") : "" };
+      if (review) {
+        foreach (var n in notices.Where(n => n.About.Id == p.Id).ToList()) {
+          line.Told.Add((n.Recipient.DisplayName ?? "") + (n.AcknowledgedAt == null ? " · told " + n.SentAt.ToString("d MMM") : " · acknowledged " + n.AcknowledgedAt!.Value.ToString("d MMM")));
+        }
+        foreach (var c in p.ContactsToInform()) {
+          if (!notices.Any(n => n.About.Id == p.Id && n.Recipient.Id == c.Id)) { line.ToTell.Add(new IncidentContactLine { Id = c.Id, Name = c.DisplayName ?? "" }); }
+        }
+      }
+      card.People.Add(line);
+    }
+    card.Files = r.Files().Select(f => new IncidentFileLine { File = f.File.Id, Name = f.Name }).ToList();
+    if (review) { card.Actions = r.Actions().Select(a => IncidentActionLine.OfAction(a)).ToList(); }
+    return card;
+  }
+}

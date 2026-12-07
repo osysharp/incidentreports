@@ -1,0 +1,4 @@
+namespace Osysharp.IncidentReports;
+
+/// Where a report's own clock is — `IncidentLife` owns it.
+public enum IncidentPhase { Watching, Done }

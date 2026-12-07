@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A reportable incident's deadline is near (`IncidentsSetup.AuthorityWarningHours`) and it has not been reported.
+[Event("Incident due to an authority")]
+public sealed class IncidentAuthorityReportDue { public IncidentReport Report; }

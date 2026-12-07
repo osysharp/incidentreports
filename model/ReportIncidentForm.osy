@@ -1,0 +1,74 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Storage;
+using Osysharp.Ui;
+
+/// The form a report is filed with — what kind, when, where, what happened, what was done, who was hurt (when the
+/// category asks) and photos. `onFiled` hears the report filed. In a test: `Ui.Select("What kind", …); Ui.Fill("Where", …)`.
+[Composable]
+[Authorize(ReportsIncidents)]
+public component ReportIncidentForm(Action<IncidentReport> onFiled, Action onCancel) {
+  List<IncidentCategory> categories = [];
+  IncidentCategory? category = null;
+  DateTime when = DateTime.UtcNow;
+  string where = "";
+  string what = "";
+  string done = "";
+  string hurtName = "";
+  string injury = "";
+  IncidentTreatment treatment = IncidentTreatment.FirstAid;
+  string witness = "";
+  List<UploadedFile> files = [];
+  string problem = "";
+
+  on mount {
+    categories = IncidentCategory.Where(c => c.Active).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).Take(50).ToList();
+  }
+  action Took(UploadedFile f) { var next = files.ToList(); next.Add(f); files = next; }
+  action File() {
+    problem = "";
+    if (category == null) { problem = "Say what kind of incident it was."; return; }
+    try {
+      var r = IncidentReport.Submit(category!, when, where, what, done);
+      if (hurtName.Trim() != "") { IncidentPerson.Record(r, IncidentRole.Injured, null, hurtName, injury, treatment); }
+      if (witness.Trim() != "") { IncidentPerson.Record(r, IncidentRole.Witness, null, witness); }
+      foreach (var f in files) { IncidentFile.Attach(r, IncidentRecords.KeepFile(f)); }
+      onFiled(r);
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 4) {
+      Dropdown("What kind", value: category, options: categories, placeholder: "Choose") { c => Text(c.Name); }
+      Row(gap: 3, wrap: Wrapping.Wrap) {
+        Box(w: "260px") { DateTimePicker("When it happened", value: when); }
+        Box(grow: 1, minW: "220px") { Field("Where", value: where, placeholder: "The place, as precisely as you can"); }
+      }
+      TextAreaField("What happened", value: what, rows: 4, placeholder: "In order, as you saw it.");
+      TextAreaField("What was done there and then", value: done, rows: 2, placeholder: "First aid, the area closed off, who was called.");
+      if (category != null && category!.AsksAboutInjury) {
+        Stack(gap: 3, p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Md, role: UiRole.Region, label: "Who was hurt") {
+          SectionLabel("Who was hurt");
+          Row(gap: 3, wrap: Wrapping.Wrap) {
+            Box(grow: 1, minW: "200px") { Field("Their name", value: hurtName); }
+            Box(grow: 1, minW: "200px") { Field("The injury", value: injury, placeholder: "What, and where on the body"); }
+          }
+          Dropdown("Care given", value: treatment, options: IncidentTreatment.Members) { t => Text(t.Label); }
+        }
+      }
+      Field("A witness", value: witness, placeholder: "Their name, if somebody saw it");
+      Upload(privately: true, accept: "image/*,video/*,application/pdf", onUploaded: Took) {
+        Row(gap: 2, align: Align.Center, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md) {
+          Text("Add a photo", fontWeight: FontWeight.Medium, color: Colors.Primary);
+          Text("A picture, a video or a PDF", fontSize: FontSize.Caption, color: Colors.TextMuted);
+        }
+      }
+      foreach (var f in files) { Text(f.FileName, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      Row(gap: 2, justify: Justify.End) {
+        Button("Cancel", onPress: onCancel, tone: Tone.Ghost);
+        Button("File the report", onPress: File, tone: Tone.Primary);
+      }
+    }
+  }
+}

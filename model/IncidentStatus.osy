@@ -1,0 +1,10 @@
+namespace Osysharp.IncidentReports;
+
+/// Where a report stands. ⚠ Appended, never inserted.
+public enum IncidentStatus {
+  /// Filed; its author can still correct it.
+  [Label("Open")] Open,
+  /// A reviewer has taken it up; it is the record now, and only the review moves it on.
+  [Label("Under review")] UnderReview,
+  [Label("Closed")] Closed,
+}

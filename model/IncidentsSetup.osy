@@ -1,0 +1,15 @@
+namespace Osysharp.IncidentReports;
+
+/// How the app runs incident reports — `app.Incidents = new IncidentsSetup { … }`. Every member has a working default.
+[AppSetting("Incidents")]
+public class IncidentsSetup {
+  /// How many hours before a report's deadline to an authority the app is told (`IncidentAuthorityReportDue`). 0: told
+  /// only when it is overdue.
+  public int AuthorityWarningHours = 24;
+  /// Whether a report may close while a corrective action on it is still open. Off: the close is refused, naming them.
+  public bool CloseWithOpenActions = false;
+  /// Whether the person who filed a report reads its outcome (`Outcome`) once it closes — "what we changed".
+  public bool ReportersReadOutcome = true;
+  /// Whose name an authority report and the register's export carry for the organisation — "Harbour Holiday Camp".
+  public string Organisation = "";
+}

@@ -1,0 +1,22 @@
+namespace Osysharp.IncidentReports;
+
+/// How serious an incident is — "Minor", "Moderate", "Major", "Critical" — ranked, and with the hours within which an
+/// incident of that severity must be reported to an authority, when it must.
+public entity IncidentSeverity {
+  [Required, Unique("A severity with this key already exists."), Immutable, MaxLength(60)] string Key;
+  [Required, MaxLength(120)] string Name;
+  [MaxLength(500)] string Description = "";
+  /// Higher is more serious; lists and the desk order by it.
+  [Min(0), Max(100)] int Rank = 0;
+  /// An incident classified at this severity must be reported to an authority within this many hours of it being
+  /// reported here (RIDDOR's 10 days is 240, OSHA's hospitalisation 24); empty: not reportable by its severity alone.
+  [Min(1), Max(8760)] int? ReportWithinHours;
+  /// Who it is reported to — "HSE (RIDDOR)", "OSHA", "the licensing authority".
+  [MaxLength(120)] string Authority = "";
+  bool Active = true;
+
+  security {
+    allow read when IsAuthenticated;
+    allow create, update when ManagesIncidentSetup;
+  }
+}

@@ -1,0 +1,28 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+
+/// What the reviewers work through: the reports still open, the ones owed to an authority, and the actions past due.
+public static class IncidentReview {
+  /// Open actions past their due date, the longest overdue first. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public static List<CorrectiveAction> OverdueActions() {
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    return CorrectiveAction.Include(a => a.Owner).Where(a => a.Status == ActionStatus.Open && a.DueOn < today)
+      .OrderBy(a => a.DueOn).Take(200).ToList();
+  }
+
+  /// Reports still being dealt with — Open and Under review — oldest first. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public static List<IncidentReport> OpenReports() {
+    return IncidentReport.Include(r => r.Category).Include(r => r.Severity).Where(r => r.Status != IncidentStatus.Closed)
+      .OrderBy(r => r.ReportedAt).Take(200).ToList();
+  }
+
+  /// Reports that must go to an authority and have not, soonest deadline first. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public static List<IncidentReport> AwaitingAuthorityReport() {
+    return IncidentReport.Include(r => r.Category).Where(r => r.Reportable && r.ReportedToAuthorityAt == null)
+      .OrderBy(r => r.AuthorityDueAt).Take(100).ToList();
+  }
+}

@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A reviewer took a report up.
+[Event("Incident review started")]
+public sealed class IncidentReviewStarted { public IncidentReport Report; }

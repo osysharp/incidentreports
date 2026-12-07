@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A report was filed — the moment to tell whoever reviews.
+[Event("Incident reported")]
+public sealed class IncidentReported { public IncidentReport Report; }

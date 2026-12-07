@@ -1,0 +1,139 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+
+// Who was involved in an incident — hurt, involved, or a witness — with an account or just a name; their injury and
+// the treatment given (health data); their statement in their own words; and the photos and files behind a report.
+
+/// One person in a report. `Person` is their account when they have one — a member of staff, a member, or a child or a
+/// visitor with an account they never sign in to (Osysharp.UserAccounts' managed accounts) — and empty for somebody known
+/// only by name. Read wherever the report is, and by the person themself (their own row, never the report).
+[SuppressWarning("cost-row-rule-asked-of-every-caller")]
+public entity IncidentPerson {
+  [Required, Immutable] IncidentReport Report;
+  [Immutable] Principal? Person;
+  [Required("Say who it was."), MaxLength(200), Classification(Personal.Identity)] string Name;
+  IncidentRole Role = IncidentRole.Involved;
+  /// The injury — what and where on the body. Health data.
+  [MaxLength(2000), Classification(Personal.Special)] string Injury = "";
+  IncidentTreatment Treatment = IncidentTreatment.None;
+  /// More about the care given — who gave first aid, which hospital. Health data.
+  [MaxLength(2000), Classification(Personal.Special)] string TreatmentNote = "";
+  /// Days they could not work or attend afterwards — what an over-seven-day report and an injury log count.
+  [Min(0), Max(3650)] int DaysAway = 0;
+  /// Their account of what happened, in their own words — written by them, or taken down for them.
+  [MaxLength(8000), Classification(Personal.Content)] string Statement = "";
+  DateTime? StatementAt;
+  /// Who wrote the statement down — the person themself, or whoever took it.
+  Principal? StatementBy;
+  [Immutable] Principal? AddedBy;
+  [Immutable] DateTime AddedAt = DateTime.UtcNow;
+
+  security {
+    allow read when IsAuthenticated where Report.Reporter == user || Person == user;
+    allow read when ReviewsIncidents;
+    allow create, update when IsAuthenticated;
+    deny create except via Record;
+    deny update Role, Treatment, DaysAway except via Revise;
+    deny update Injury, TreatmentNote except via Revise, IncidentRecords.EraseOf;
+    deny update Name except via IncidentRecords.EraseOf;
+    deny update Statement except via GiveStatement, IncidentRecords.EraseOf;
+    deny update StatementAt, StatementBy except via GiveStatement;
+    allow delete when ReviewsIncidents;
+    deny delete except via Retract;
+  }
+
+  /// The people who must be told about this person — every `IIncidentContacts` the app has, asked as the caller, merged; nobody
+  /// when they have no account or nothing in the app answers.
+  [Authorize(ReviewsIncidents)]
+  public List<Principal> ContactsToInform() {
+    List<Principal> found = [];
+    if (this.Person == null) { return found; }
+    foreach (var source in App.Implementations<IIncidentContacts>()) {
+      foreach (var c in source.ContactsFor(this.Person!)) {
+        if (!found.Any(f => f.Id == c.Id)) { found.Add(c); }
+      }
+    }
+    return found;
+  }
+
+  /// What a notice about this person says — the facts of their part, and the reviewer's own words when given.
+  internal string NoticeSummary(string message) {
+    var r = this.Report;
+    var lines = new List<string>();
+    lines.Add(r.Number + " — " + r.Category.Name + ", " + r.OccurredAt.ToString("d MMMM yyyy HH:mm") + " UTC, at " + r.Location + ".");
+    lines.Add(this.Name + ": " + this.Role.Label.ToLower() + ".");
+    if (this.Injury != "") { lines.Add("Injury: " + this.Injury); }
+    if (this.Role == IncidentRole.Injured) { lines.Add("Care given: " + this.Treatment.Label + (this.TreatmentNote != "" ? " — " + this.TreatmentNote : "") + "."); }
+    if (message.Trim() != "") { lines.Add(""); lines.Add(message.Trim()); }
+    return string.Join("\n", lines);
+  }
+
+  /// Tell everybody who must be told about this person and has not been — the people `ContactsToInform()` finds. Answers the
+  /// notices sent (none when everybody has been told).
+  [Server, Authorize(ReviewsIncidents)]
+  public List<IncidentNotice> InformContacts(string message = "") {
+    List<IncidentNotice> sent = [];
+    foreach (var c in this.ContactsToInform()) {
+      if (IncidentNotice.Any(n => n.About == this && n.Recipient == c)) { continue; }
+      sent.Add(IncidentNotice.Send(this, c, message));
+    }
+    return sent;
+  }
+
+  /// Name somebody in a report: hurt, involved or a witness. `person` is their account when they have one (its display
+  /// name is used when `name` is empty); `name` alone for somebody without one. By the report's author while it is open,
+  /// or a reviewer.
+  [Server, Authorize(IsAuthenticated)]
+  public static IncidentPerson Record(IncidentReport report, IncidentRole role, Principal? person = null, string name = "",
+                                          string injury = "", IncidentTreatment treatment = IncidentTreatment.None,
+                                          string treatmentNote = "") {
+    if (!report.MayBeAddedTo()) { throw new NotAuthorized("Only the person who filed it, while it is open, or a reviewer can add to a report."); }
+    var shown = name.Trim() != "" ? name.Trim() : person != null ? person!.DisplayName ?? "" : "";
+    if (shown == "") { throw new ValidationException("Say who it was."); }
+    if (person != null && IncidentPerson.Any(p => p.Report == report && p.Person == person && p.Role == role)) {
+      throw new ValidationException(shown + " is already in this report as " + role.Label.ToLower() + ".");
+    }
+    var p = new IncidentPerson { Report = report, Person = person, Name = shown, Role = role, Injury = injury.Trim(),
+                                 Treatment = treatment, TreatmentNote = treatmentNote.Trim(), AddedBy = CurrentPrincipal() };
+    UnitOfWork.Commit();
+    return p;
+  }
+
+  /// Correct what a report says about somebody — their part in it, the injury, the care given, the days away.
+  [Server, Authorize(IsAuthenticated)]
+  public void Revise(IncidentRole role, string injury, IncidentTreatment treatment,
+                                   string treatmentNote, int daysAway = 0) {
+    if (!this.Report.MayBeAddedTo()) { throw new NotAuthorized("Only the person who filed it, while it is open, or a reviewer can change a report."); }
+    if (daysAway < 0) { throw new ValidationException("Days away cannot be below zero."); }
+    this.Role = role;
+    this.Injury = injury.Trim();
+    this.Treatment = treatment;
+    this.TreatmentNote = treatmentNote.Trim();
+    this.DaysAway = daysAway;
+    UnitOfWork.Commit();
+  }
+
+  /// Take somebody named by mistake out of a report. Reviewers only.
+  [Server, Authorize(ReviewsIncidents)]
+  public void Retract() {
+    if (IncidentNotice.Any(n => n.About == this)) { throw new ValidationException("Somebody has been told about " + this.Name + ", so the record stays."); }
+    this.Delete();
+    UnitOfWork.Commit();
+  }
+
+  /// Give a statement: the person themself (a witness writing what they saw), or the report's author or a reviewer
+  /// taking it down for them. A new statement replaces the last one, and says who wrote it and when.
+  [Server, Authorize(IsAuthenticated)]
+  public void GiveStatement(string statement) {
+    var me = CurrentPrincipal();
+    // The person themself reads their own row and never the report, so their own statement asks nothing of it.
+    var own = this.Person != null && this.Person == me;
+    if (!own && !this.Report.MayBeAddedTo()) { throw new NotAuthorized("Only the person themself, the report's author or a reviewer can write a statement."); }
+    if (string.IsNullOrWhiteSpace(statement)) { throw new ValidationException("Write the statement."); }
+    this.Statement = statement.Trim();
+    this.StatementAt = DateTime.UtcNow;
+    this.StatementBy = me;
+    UnitOfWork.Commit();
+  }
+}

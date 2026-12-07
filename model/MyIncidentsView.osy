@@ -1,0 +1,24 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+
+/// The signed-in person's side: their reports, their actions, what they were told, and statements asked of them.
+public class MyIncidentsView {
+  public bool Reports;
+  public List<IncidentRow> Filed = [];
+  public List<IncidentActionLine> Actions = [];
+  public List<IncidentNotice> Notices = [];
+  /// Lines in which they are a witness or involved — theirs to write a statement for, while they have none.
+  public List<IncidentPerson> Statements = [];
+
+  public static MyIncidentsView Now() {
+    var me = CurrentPrincipal();
+    return new MyIncidentsView {
+      Reports = ReportsIncidents,
+      Filed = MyIncidentWork.Reports().Select(r => IncidentRow.OfReport(r)).ToList(),
+      Actions = MyIncidentWork.Actions().Select(a => IncidentActionLine.OfAction(a)).ToList(),
+      Notices = MyIncidentWork.Notices(),
+      Statements = IncidentPerson.Where(p => p.Person == me && p.Role != IncidentRole.Injured && p.Statement == "").Take(50).ToList(),
+    };
+  }
+}

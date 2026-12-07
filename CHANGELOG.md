@@ -1,0 +1,50 @@
+# Osysharp.IncidentReports — changes
+
+## 1.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `AcknowledgeIncidentNotice(notice, …)` → `notice.Acknowledge(…)`
+  - `AddIncidentPerson(…)` → `IncidentPerson.Record(…)`
+  - `AssignCorrectiveAction(…)` → `CorrectiveAction.Assign(…)`
+  - `AttachIncidentFile(…)` → `IncidentFile.Attach(…)`
+  - `AwaitingAuthorityReport()` → `IncidentReview.AwaitingAuthorityReport()`
+  - `CancelCorrectiveAction(action, …)` → `action.Cancel(…)`
+  - `CategoryToFile(…)` → `IncidentCategory.ForFiling(…)`
+  - `ChangeCorrectiveAction(action, …)` → `action.Change(…)`
+  - `ClassifyIncident(report, …)` → `report.Classify(…)`
+  - `CloseIncident(report, …)` → `report.Close(…)`
+  - `CompleteCorrectiveAction(action, …)` → `action.Complete(…)`
+  - `ContactsToInform(p)` → `p.ContactsToInform()`
+  - `EraseIncidentDataOf(…)` → `IncidentRecords.EraseOf(…)`
+  - `FilesOf(report)` → `report.Files()`
+  - `GiveStatement(p, …)` → `p.GiveStatement(…)`
+  - `IncidentCardOf(…)` → `IncidentCard.OfReport(…)`
+  - `IncidentDeskNow()` → `IncidentDeskView.Now()`
+  - `IncidentFiguresNow()` → `IncidentFigures.Now()`
+  - `IncidentRegister(…)` → `IncidentRecords.RegisterBetween(…)`
+  - `IncidentRegisterCsv(…)` → `IncidentRecords.CsvBetween(…)`
+  - `IncidentRegisterFileLink(…)` → `IncidentRecords.FileLinkBetween(…)`
+  - `IncidentWhen(…)` → `IncidentWords.When(…)`
+  - `InformAboutIncident(…)` → `IncidentNotice.Send(…)`
+  - `InformContacts(about, …)` → `about.InformContacts(…)`
+  - `KeepIncidentFile(…)` → `IncidentRecords.KeepFile(…)`
+  - `MarkIncidentReportable(report, …)` → `report.MarkReportable(…)`
+  - `MyCorrectiveActions()` → `MyIncidentWork.Actions()`
+  - `MyIncidentNotices()` → `MyIncidentWork.Notices()`
+  - `MyIncidents()` (the function; the component `MyIncidents` keeps its name) → `MyIncidentWork.Reports()`
+  - `MyIncidentsNow()` → `MyIncidentsView.Now()`
+  - `NoticesOn(report)` → `report.Notices()`
+  - `OpenActionsOn(report)` → `report.OpenActions()`
+  - `OpenIncidents()` → `IncidentReview.OpenReports()`
+  - `OutcomeForReporter(report)` → `report.OutcomeForReporter()`
+  - `OverdueActions()` → `IncidentReview.OverdueActions()`
+  - `PeopleIn(report)` → `report.People()`
+  - `RecordAuthorityReport(report, …)` → `report.RecordAuthorityReport(…)`
+  - `RecordIncidentFindings(report, …)` → `report.RecordFindings(…)`
+  - `RemoveIncidentPerson(p)` → `p.Retract()`
+  - `ReopenIncident(report, …)` → `report.Reopen(…)`
+  - `ReportIncident(…)` → `IncidentReport.Submit(…)`
+  - `StartIncidentReview(report, …)` → `report.StartReview(…)`
+  - `UpdateIncidentPerson(p, …)` → `p.Revise(…)`
+- No longer public, so a project cannot call them: `ActionAbout(…)`, `ActionOverdueAt(…)`, `ActionsOn(…)`, `AuthorityWarningAt(…)`, `NoticeSummary(…)`, `TickAction(…)`, `TickIncident(…)`, `UntilActionOverdue(…)`, `UntilIncidentTick(…)`, and `IncidentRow.OfReport(…)`, `IncidentActionLine.OfAction(…)`, `report.MayBeAddedTo()` (were `IncidentRowOf`, `ActionLineOf`, `MayAddTo`). They are the package's own now.
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.IncidentReports@1;`, then the calls above.

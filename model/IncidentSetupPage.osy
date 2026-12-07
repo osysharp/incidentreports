@@ -1,0 +1,14 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The categories and severities.
+[Route("/staff/incidents/setup")] [Layout(WorkspaceFrame)] [Authorize(ManagesIncidentSetup)] [Render(CSR)] [Title("Incident categories")]
+public component IncidentSetupPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1000px") {
+      PageHead("Incident categories", subtitle: "What kinds of incident you record, and how serious each can be.");
+      IncidentSetup();
+    }
+  }
+}

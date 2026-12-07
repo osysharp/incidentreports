@@ -1,0 +1,28 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// A titled list of reports; `onOpen` opens one.
+[Composable, Part]
+internal component IncidentRows(string title, List<IncidentRow> rows, string empty, Action<IncidentRow> onOpen) {
+  render {
+    Stack(gap: 2) {
+      SectionLabel(title);
+      Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: (rows.Count == 0) ? UiRole.Group : UiRole.List, label: title) {
+        if (rows.Count == 0) { Box(p: 4) { Text(empty, color: Colors.TextMuted); } }
+        foreach (var r in rows) {
+          Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: r.Number) {
+            Stack(gap: 0, grow: 1, minW: "0") {
+              Text(r.Title, fontWeight: FontWeight.Medium);
+              Text(r.Detail, fontSize: FontSize.Caption, color: Colors.TextMuted);
+            }
+            if (r.Flag) { Badge("To an authority", tone: Tone.Warning); }
+            if (r.Severity != "") { Badge(r.Severity, tone: r.Rank >= 3 ? Tone.Danger : Tone.Ghost); }
+            Badge(r.Status, tone: r.State == IncidentStatus.Closed ? Tone.Success : r.State == IncidentStatus.UnderReview ? Tone.Primary : Tone.Warning);
+            Button("Open", onPress: () => onOpen(r), size: Size.Sm, tone: Tone.Ghost);
+          }
+        }
+      }
+    }
+  }
+}

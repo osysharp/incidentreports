@@ -44,7 +44,7 @@ damage, a safeguarding concern — for a camp, a school, a club, a venue, a work
 ```osy
 // app.osy
 use Osysharp.Identity@0;
-use Osysharp.IncidentReports@0;
+use Osysharp.IncidentReports@1;
 use Osysharp.Storage;
 ```
 
@@ -67,11 +67,12 @@ public class NextOfKin : IIncidentContacts {
 [On] void Chase(CorrectiveActionOverdue e) { /* remind e.Action.Owner */ }
 ```
 
-From code: `ReportIncident`, `AddIncidentPerson`, `GiveStatement`, `KeepIncidentFile`, `AttachIncidentFile`,
-`StartIncidentReview`, `ClassifyIncident`, `RecordIncidentFindings`, `MarkIncidentReportable`, `RecordAuthorityReport`,
-`CloseIncident`, `ReopenIncident`, `AssignCorrectiveAction`, `CompleteCorrectiveAction`, `CancelCorrectiveAction`,
-`ContactsToInform`, `InformAboutIncident`, `InformContacts`, `AcknowledgeIncidentNotice`, `MyIncidents`,
-`OpenIncidents`, `AwaitingAuthorityReport`, `OverdueActions`, `IncidentRegister`, `IncidentRegisterCsv`. Events:
+From code: `IncidentReport.Submit`, `IncidentPerson.Record`, `p.GiveStatement`, `IncidentRecords.KeepFile`, `IncidentFile.Attach`,
+`report.StartReview`, `report.Classify`, `report.RecordFindings`, `report.MarkReportable`, `report.RecordAuthorityReport`,
+`report.Close`, `report.Reopen`, `CorrectiveAction.Assign`, `action.Complete`, `action.Cancel`,
+`p.ContactsToInform`, `IncidentNotice.Send`, `p.InformContacts`, `notice.Acknowledge`, `MyIncidentWork.Reports`,
+`IncidentReview.OpenReports`, `IncidentReview.AwaitingAuthorityReport`, `IncidentReview.OverdueActions`,
+`IncidentRecords.RegisterBetween`, `IncidentRecords.CsvBetween`. Events:
 `IncidentReported`, `IncidentReviewStarted`, `IncidentClosed`, `IncidentReopened`, `IncidentReportable`,
 `IncidentAuthorityReportDue`, `IncidentAuthorityReportOverdue`, `CorrectiveActionAssigned`,
 `CorrectiveActionCompleted`, `CorrectiveActionOverdue`, `IncidentNoticeSent`, `IncidentNoticeAcknowledged`.
@@ -118,17 +119,17 @@ using Osysharp.IncidentReports;
 [Test(Camp)]
 [runas(Dana)]
 void an_action_is_set_its_owner_reads_it_without_the_report_and_marks_it_done() {
-  var a = AssignCorrectiveAction(At("Canoe dock"), "Check every buoyancy aid", Ben, new DateOnly(2026, 7, 16));
+  var a = CorrectiveAction.Assign(At("Canoe dock"), "Check every buoyancy aid", Ben, new DateOnly(2026, 7, 16));
   Assert.Equal(1, HeardCount("assigned"));
   Assert.Equal(1, Heard.Count(h => h.Detail == "Check every buoyancy aid:Ben Strand"));
   runas(Ben) {
-    var mine = MyCorrectiveActions();
+    var mine = MyIncidentWork.Actions();
     Assert.Equal(1, mine.Count);
     Assert.Equal("INC-00002 · Near miss", mine[0].About);
     Assert.Equal(0, IncidentReport.Count(r => r.Location == "Canoe dock"));
-    Assert.Equal("Say what was done.", Assert.Throws<ValidationException>(() => CompleteCorrectiveAction(mine[0], "")).Message);
-    CompleteCorrectiveAction(mine[0], "All twenty checked; two replaced.");
-    Assert.Equal(0, MyCorrectiveActions().Count);
+    Assert.Equal("Say what was done.", Assert.Throws<ValidationException>(() => mine[0].Complete("")).Message);
+    mine[0].Complete("All twenty checked; two replaced.");
+    Assert.Equal(0, MyIncidentWork.Actions().Count);
   }
   Assert.Equal(ActionStatus.Done, CorrectiveAction.Single(x => x.Id == a.Id).Status);
   Assert.Equal(1, HeardCount("completed"));
@@ -146,8 +147,8 @@ using Osysharp.IncidentReports;
 [runas(Dana)]
 void the_camps_contacts_are_who_must_be_told_about_a_camper() {
   var milo = Named("The jetty", "Milo Varga");
-  Assert.Equal(["Pia Varga"], ContactsToInform(milo).Select(p => p.DisplayName).ToList());
-  Assert.Equal(0, ContactsToInform(Named("The jetty", "Ben Strand")).Count);
+  Assert.Equal(["Pia Varga"], milo.ContactsToInform().Select(p => p.DisplayName).ToList());
+  Assert.Equal(0, Named("The jetty", "Ben Strand").ContactsToInform().Count);
 }
 ```
 
@@ -161,14 +162,14 @@ using Osysharp.IncidentReports;
 [Test(Camp)]
 [runas(Dana)]
 void the_register_lists_a_periods_reports_oldest_first_with_who_was_hurt() {
-  var rows = IncidentRegister(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31));
+  var rows = IncidentRecords.RegisterBetween(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31));
   Assert.Equal(["INC-00002", "INC-00001", "INC-00003"], rows.Select(r => r.Number).ToList());
   var knee = rows.Single(r => r.Number == "INC-00001");
   Assert.Equal("Milo Varga (first aid on site)", knee.Hurt);
   Assert.Equal("Injury", knee.Category);
   Assert.Equal("Minor", knee.Severity);
   Assert.Equal("Ada Okafor", knee.ReportedBy);
-  Assert.Equal(1, IncidentRegister(new DateOnly(2026, 7, 12), new DateOnly(2026, 7, 12)).Count);
+  Assert.Equal(1, IncidentRecords.RegisterBetween(new DateOnly(2026, 7, 12), new DateOnly(2026, 7, 12)).Count);
 }
 ```
 

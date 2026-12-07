@@ -1,0 +1,29 @@
+namespace Osysharp.IncidentReports;
+
+/// The desk's figures.
+public class IncidentFigures {
+  public int Open;
+  public int UnderReview;
+  public int AwaitingAuthority;
+  public int OverdueActions;
+  /// Reports in the last 90 days, by category: "Slip or trip: 4".
+  public List<string> ByCategory = [];
+
+  /// What the desk shows at the top. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public static IncidentFigures Now() {
+    var since = DateTime.UtcNow.AddDays(-90);
+    var recent = IncidentReport.Include(r => r.Category).Where(r => r.OccurredAt >= since).Take(2000).ToList();
+    // Open and under review in one query: a row per status that has reports.
+    var dealtWith = new List<IncidentStatus> { IncidentStatus.Open, IncidentStatus.UnderReview };
+    var byStatus = IncidentReport.Where(r => dealtWith.Contains(r.Status)).GroupBy(r => r.Status)
+      .Select(g => new { Value = g.Key, N = g.Count() }).ToList();
+    return new IncidentFigures {
+      Open = byStatus.Where(x => x.Value == IncidentStatus.Open).Sum(x => x.N),
+      UnderReview = byStatus.Where(x => x.Value == IncidentStatus.UnderReview).Sum(x => x.N),
+      AwaitingAuthority = IncidentReport.Count(r => r.Reportable && r.ReportedToAuthorityAt == null),
+      OverdueActions = IncidentReview.OverdueActions().Count,
+      ByCategory = recent.GroupBy(r => r.Category.Name).OrderByDescending(g => g.Count()).Select(g => g.Key + ": " + g.Count()).ToList(),
+    };
+  }
+}

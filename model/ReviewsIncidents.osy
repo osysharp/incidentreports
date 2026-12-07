@@ -1,0 +1,6 @@
+namespace Osysharp.IncidentReports;
+
+/// THE SEAM — who reviews incident reports: reads every one, classifies it, moves it through review, assigns corrective
+/// actions, tells the people who must be told, records the report to an authority, keeps the register. Nobody, until
+/// the app says: `policy ReviewsIncidents => IsSafetyLead;`. Being staff in general is not enough unless the app says so.
+virtual policy ReviewsIncidents => false;

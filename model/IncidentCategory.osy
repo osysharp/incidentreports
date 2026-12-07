@@ -1,0 +1,27 @@
+namespace Osysharp.IncidentReports;
+
+/// A kind of incident the organisation records — "Injury", "Near miss", "Damage to property", "Safeguarding concern".
+public entity IncidentCategory {
+  /// The stable key code refers to ("near-miss"); it never changes once the category exists.
+  [Required, Unique("A category with this key already exists."), Immutable, MaxLength(60)] string Key;
+  [Required, MaxLength(120)] string Name;
+  [MaxLength(500)] string Description = "";
+  /// Ask who was hurt, the injury and the treatment when a report of this category is filed.
+  bool AsksAboutInjury = false;
+  /// Retired categories are kept — reports point at them — and offered no more.
+  bool Active = true;
+  int SortOrder = 0;
+
+  security {
+    allow read when IsAuthenticated;
+    allow create, update when ManagesIncidentSetup;
+  }
+
+  /// The category with key `key` — refused, with the reason, for an unknown or retired one.
+  public static IncidentCategory ForFiling(string key) {
+    var c = IncidentCategory.FirstOrDefault(x => x.Key == key);
+    if (c == null) { throw new ValidationException("There is no incident category '" + key + "'."); }
+    if (!c.Active) { throw new ValidationException(c.Name + " is no longer used."); }
+    return c;
+  }
+}

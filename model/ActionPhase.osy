@@ -1,0 +1,4 @@
+namespace Osysharp.IncidentReports;
+
+/// Where an action's own clock is — `ActionLife` owns it.
+public enum ActionPhase { Waiting, Over }

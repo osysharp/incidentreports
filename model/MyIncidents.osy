@@ -1,0 +1,151 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The signed-in person's side: report an incident, read your reports, do your actions, write the statements asked of
+/// you and acknowledge what you were told. In a test: `Ui.Click("Report an incident")`, `Ui.Click("Acknowledge")`.
+[Composable]
+public component MyIncidents() {
+  MyIncidentsView view = new MyIncidentsView();
+  bool reporting = false;
+  IncidentCard? open = null;
+  IncidentActionLine? doing = null;
+  IncidentNotice? reading = null;
+  IncidentPerson? stating = null;
+  string text = "";
+  string done = "";
+  string problem = "";
+
+  on mount { Load(); }
+  action Load() { view = MyIncidentsView.Now(); }
+  action StartReport() { reporting = true; done = ""; }
+  action StopReport() { reporting = false; }
+  action Filed(IncidentReport r) { reporting = false; done = $"{r.Number} is filed. The people who review incidents can read it now."; Load(); }
+  action Open(IncidentRow r) { open = IncidentCard.OfReport(r.Id); }
+  action Close() { open = null; }
+  action StartDo(IncidentActionLine a) { doing = a; text = ""; problem = ""; }
+  action Do() {
+    problem = "";
+    try { CorrectiveAction.Single(a => a.Id == doing!.Id).Complete(text); done = $"“{doing!.What}” is done."; doing = null; Load(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action StartRead(IncidentNotice n) { reading = n; text = ""; problem = ""; }
+  action Acknowledge() {
+    try { reading!.Acknowledge(text); done = "Thank you — it is acknowledged."; reading = null; Load(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action StartStatement(IncidentPerson p) { stating = p; text = ""; problem = ""; }
+  action State() {
+    problem = "";
+    try { stating!.GiveStatement(text); done = "Your statement is kept."; stating = null; Load(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 6) {
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      if (view.Reports) {
+        Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, p: 5, bg: Colors.Primary.Subtle, rounded: Radius.Lg) {
+          Stack(gap: 0, grow: 1, minW: "0") {
+            Text("Something happened?", fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+            Text("An injury, a near miss, damage, a concern — report it while it is fresh.", color: Colors.TextSecondary);
+          }
+          Button("Report an incident", onPress: StartReport, tone: Tone.Primary);
+        }
+      }
+      if (view.Notices.Count > 0) {
+        Stack(gap: 2) {
+          SectionLabel("Told to you");
+          Stack(gap: 3, role: UiRole.List, label: "Told to you") {
+            foreach (var n in view.Notices) {
+              Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, p: 4, bg: n.AcknowledgedAt == null ? Colors.Warning.Subtle : Colors.Surface,
+                  borderW: 1, border: Colors.Border, rounded: Radius.Lg, role: UiRole.ListItem, label: n.Summary.Split("\n")[0]) {
+                Stack(gap: 0, grow: 1, minW: "0") {
+                  Text(n.Summary.Split("\n")[0], fontWeight: FontWeight.Medium);
+                  Text(n.AcknowledgedAt == null ? "Told on " + n.SentAt.ToString("d MMM yyyy") : "Acknowledged on " + n.AcknowledgedAt!.Value.ToString("d MMM yyyy"),
+                       fontSize: FontSize.Caption, color: Colors.TextMuted);
+                }
+                Button(n.AcknowledgedAt == null ? "Read and acknowledge" : "Read", onPress: () => StartRead(n), size: Size.Sm,
+                       tone: n.AcknowledgedAt == null ? Tone.Primary : Tone.Ghost);
+              }
+            }
+          }
+        }
+      }
+      if (view.Statements.Count > 0) {
+        Stack(gap: 2) {
+          SectionLabel("Statements asked of you");
+          Stack(gap: 3, role: UiRole.List, label: "Statements asked of you") {
+            foreach (var p in view.Statements) {
+              Row(gap: 3, align: Align.Center, p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, role: UiRole.ListItem, label: p.Role.Label) {
+                Text("You are named as " + p.Role.Label.ToLower() + " in an incident.", grow: 1);
+                Button("Write your statement", onPress: () => StartStatement(p), size: Size.Sm, tone: Tone.Primary);
+              }
+            }
+          }
+        }
+      }
+      if (view.Actions.Count > 0) {
+        Stack(gap: 2) {
+          SectionLabel("Your actions");
+          Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: UiRole.List, label: "Your actions") {
+            foreach (var a in view.Actions) {
+              Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: a.What) {
+                Stack(gap: 0, grow: 1, minW: "0") {
+                  Text(a.What, fontWeight: FontWeight.Medium);
+                  Text(a.About + " · due " + a.Due, fontSize: FontSize.Caption, color: a.Overdue ? Colors.Danger : Colors.TextMuted);
+                }
+                Button("Mark done", onPress: () => StartDo(a), size: Size.Sm);
+              }
+            }
+          }
+        }
+      }
+      IncidentRows("Your reports", view.Filed, "You have not reported anything.", Open);
+    }
+    if (reporting) {
+      Dialog("Report an incident", onDismiss: StopReport, subtitle: "Only you and the people who review incidents read it.") {
+        ReportIncidentForm(onFiled: Filed, onCancel: StopReport);
+      }
+    }
+    if (open != null) {
+      Dialog(open!.Number + " · " + open!.Category, onDismiss: Close, subtitle: open!.When + " · " + open!.Where) {
+        IncidentDetail(open!.Id, onChanged: () => { open = IncidentCard.OfReport(open!.Id); Load(); });
+      }
+    }
+    if (doing != null) {
+      Dialog("Mark done: " + doing!.What, onDismiss: () => { doing = null; }, subtitle: doing!.About) {
+        TextAreaField("What was done", value: text, rows: 3);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: () => { doing = null; }, tone: Tone.Ghost);
+          Button("Mark it done", onPress: Do, tone: Tone.Primary);
+        }
+      }
+    }
+    if (reading != null) {
+      Dialog("What happened", onDismiss: () => { reading = null; }, subtitle: "Told on " + reading!.SentAt.ToString("d MMMM yyyy")) {
+        Box(p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Md, role: UiRole.Region, label: "The notice") {
+          Text(reading!.Summary, whiteSpace: WhiteSpace.PreWrap);
+        }
+        if (reading!.AcknowledgedAt == null) {
+          TextAreaField("Anything you want to say back", value: text, rows: 2);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2, justify: Justify.End) { Button("Acknowledge", onPress: Acknowledge, tone: Tone.Primary); }
+        } else {
+          if (reading!.Response != "") { Text("You said: " + reading!.Response, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+        }
+      }
+    }
+    if (stating != null) {
+      Dialog("Your statement", onDismiss: () => { stating = null; }, subtitle: "What you saw, in your own words. The people who review incidents read it.") {
+        TextAreaField("Statement", value: text, rows: 6);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: () => { stating = null; }, tone: Tone.Ghost);
+          Button("Keep my statement", onPress: State, tone: Tone.Primary);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+namespace Osysharp.IncidentReports;
+
+/// A file behind a report, as a page links it.
+public class IncidentFileLine {
+  public Guid File;
+  public string Name = "";
+}

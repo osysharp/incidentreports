@@ -1,0 +1,22 @@
+namespace Osysharp.IncidentReports;
+
+/// One corrective action, as a page shows it.
+public class IncidentActionLine {
+  public Guid Id;
+  public string What = "";
+  public string Owner = "";
+  public string Due = "";
+  public string Status = "";
+  public bool Open;
+  public bool Overdue;
+  public string Note = "";
+  public string About = "";
+
+  /// A corrective action as a line.
+  internal static IncidentActionLine OfAction(CorrectiveAction a) {
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    return new IncidentActionLine { Id = a.Id, What = a.What, Owner = a.Owner == null ? "" : a.Owner.DisplayName ?? "",
+                                    Due = a.DueOn.ToString("d MMM yyyy"), Status = a.Status.Label, Open = a.Status == ActionStatus.Open,
+                                    Overdue = a.Status == ActionStatus.Open && a.DueOn < today, Note = a.DoneNote, About = a.About };
+  }
+}

@@ -1,0 +1,323 @@
+# restructure.plan — Osysharp.IncidentReports
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 111 declarations: 56 given a home (31 as instance members, 2 beside their type), 0 tied, 0 with no home, 55 stay.
+# names: 44 renamed, 0 need a name, 10 keep theirs.
+
+## dependents — 4 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../incident-reports-guardianship        package
+../incident-reports-guardianship/tests  app
+../privacy-incident-reports             package
+../privacy-incident-reports/tests       app
+
+## docs — 2 pages read, 5 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/incident-reports-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/incident-reports-kit.md:53
+# left untouched, does not parse as Osy#: README.md:45
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Docs/reference/ui/incident-reports-kit.md:19: AddIncidentPerson
+# ../../Docs/reference/ui/incident-reports-kit.md:19: GiveStatement
+# ../../Docs/reference/ui/incident-reports-kit.md:19: ReportIncident
+# ../../Docs/reference/ui/incident-reports-kit.md:19: UpdateIncidentPerson
+# ../../Docs/reference/ui/incident-reports-kit.md:20: AttachIncidentFile
+# ../../Docs/reference/ui/incident-reports-kit.md:20: ClassifyIncident
+# ../../Docs/reference/ui/incident-reports-kit.md:20: KeepIncidentFile
+# ../../Docs/reference/ui/incident-reports-kit.md:20: RecordIncidentFindings
+# ../../Docs/reference/ui/incident-reports-kit.md:20: StartIncidentReview
+# ../../Docs/reference/ui/incident-reports-kit.md:21: AssignCorrectiveAction
+# ../../Docs/reference/ui/incident-reports-kit.md:21: CloseIncident
+# ../../Docs/reference/ui/incident-reports-kit.md:21: MarkIncidentReportable
+# ../../Docs/reference/ui/incident-reports-kit.md:21: RecordAuthorityReport
+# ../../Docs/reference/ui/incident-reports-kit.md:21: ReopenIncident
+# ../../Docs/reference/ui/incident-reports-kit.md:22: CancelCorrectiveAction
+# ../../Docs/reference/ui/incident-reports-kit.md:22: CompleteCorrectiveAction
+# ../../Docs/reference/ui/incident-reports-kit.md:22: ContactsToInform
+# ../../Docs/reference/ui/incident-reports-kit.md:22: InformAboutIncident
+# ../../Docs/reference/ui/incident-reports-kit.md:22: InformContacts
+# ../../Docs/reference/ui/incident-reports-kit.md:23: AcknowledgeIncidentNotice
+# ../../Docs/reference/ui/incident-reports-kit.md:23: IncidentRegister
+# ../../Docs/reference/ui/incident-reports-kit.md:23: IncidentRegisterCsv
+# model/IncidentReport.osy:17: ReportIncident
+# model/IncidentReport.osy:63: ReportIncident
+
+## homes — name, kind, home, as; why; how many references name it
+AcknowledgeIncidentNotice       function  -> IncidentNotice      instance (notice)   # named in IncidentNotice's security · 6 references in 4 files
+ActionAbout                     function  -> IncidentReport      instance (report)   # first parameter · 1 reference in 1 file
+ActionLineOf                    function  -> IncidentActionLine  static              # pinned · 3 references in 1 file
+ActionOverdueAt                 function  -> CorrectiveAction    instance (a)        # first parameter · 2 references in 1 file
+ActionsOn                       function  -> IncidentReport      instance (report)   # first parameter · 1 reference in 1 file
+AddIncidentPerson               function  -> IncidentPerson      static              # named in IncidentPerson's security · 9 references in 3 files
+AssignCorrectiveAction          function  -> CorrectiveAction    static              # named in CorrectiveAction's security · 11 references in 4 files
+AttachIncidentFile              function  -> IncidentFile        static              # named in IncidentFile's security · 5 references in 3 files
+AuthorityWarningAt              function  -> IncidentReport      instance (r)        # first parameter · 2 references in 1 file
+AwaitingAuthorityReport         function  -> IncidentReview      static              # pinned · 2 references in 1 file
+CancelCorrectiveAction          function  -> CorrectiveAction    instance (action)   # named in CorrectiveAction's security · 2 references in 2 files
+CategoryToFile                  function  -> IncidentCategory    static              # returns its type · no references
+ChangeCorrectiveAction          function  -> CorrectiveAction    instance (action)   # named in CorrectiveAction's security · 2 references in 2 files
+ClassifyIncident                function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 7 references in 5 files
+CloseIncident                   function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 14 references in 4 files
+CompleteCorrectiveAction        function  -> CorrectiveAction    instance (action)   # named in CorrectiveAction's security · 6 references in 3 files
+ContactsToInform                function  -> IncidentPerson      instance (p)        # first parameter · 5 references in 4 files
+EraseIncidentDataOf             function  -> IncidentRecords     static              # pinned · 7 references in 4 files
+FilesOf                         function  -> IncidentReport      instance (report)   # first parameter · 3 references in 2 files
+GiveStatement                   function  -> IncidentPerson      instance (p)        # named in IncidentPerson's security · 6 references in 4 files
+IncidentCardOf                  function  -> IncidentCard        static              # pinned · 3 references in 1 file
+IncidentDeskNow                 function  -> IncidentDeskView    static              # pinned · 1 reference in 1 file
+IncidentFiguresNow              function  -> IncidentFigures     static              # pinned · 3 references in 2 files
+IncidentRegister                function  -> IncidentRecords     static              # pinned · 5 references in 3 files
+IncidentRegisterCsv             function  -> IncidentRecords     static              # pinned · 3 references in 2 files
+IncidentRegisterFileLink        function  -> IncidentRecords     static              # pinned · 2 references in 2 files
+IncidentRowOf                   function  -> IncidentRow         static              # pinned · 4 references in 1 file
+IncidentWhen                    function  -> IncidentWords       static              # pinned · 3 references in 2 files
+InformAboutIncident             function  -> IncidentNotice      static              # named in IncidentNotice's security · 9 references in 5 files
+InformContacts                  function  -> IncidentPerson      instance (about)    # first parameter · 5 references in 2 files
+KeepIncidentFile                function  -> IncidentRecords     static              # pinned · 2 references in 1 file
+MarkIncidentReportable          function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 7 references in 3 files
+MayAddTo                        function  -> IncidentReport      instance (report)   # first parameter · 5 references in 2 files
+MyCorrectiveActions             function  -> MyIncidentWork      static              # pinned · 5 references in 2 files
+MyIncidentNotices               function  -> MyIncidentWork      static              # pinned · 7 references in 3 files
+MyIncidentsNow                  function  -> MyIncidentsView     static              # pinned · 1 reference in 1 file
+NoticeSummary                   function  -> IncidentPerson      instance (p)        # first parameter · 1 reference in 1 file
+NoticesOn                       function  -> IncidentReport      instance (report)   # first parameter · 2 references in 2 files
+OpenActionsOn                   function  -> IncidentReport      instance (report)   # first parameter · 2 references in 2 files
+OpenIncidents                   function  -> IncidentReview      static              # pinned · 2 references in 2 files
+OutcomeForReporter              function  -> IncidentReport      instance (report)   # first parameter · 3 references in 2 files
+OverdueActions                  function  -> IncidentReview      static              # pinned · 3 references in 3 files
+PeopleIn                        function  -> IncidentReport      instance (report)   # first parameter · 2 references in 2 files
+RecordAuthorityReport           function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 4 references in 3 files
+RecordIncidentFindings          function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 6 references in 3 files
+RemoveIncidentPerson            function  -> IncidentPerson      instance (p)        # named in IncidentPerson's security · 2 references in 2 files
+ReopenIncident                  function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 6 references in 3 files
+ReportIncident                  function  -> IncidentReport      static              # named in IncidentReport's security · 8 references in 4 files
+StartIncidentReview             function  -> IncidentReport      instance (report)   # named in IncidentReport's security · 8 references in 4 files
+TickAction                      function  -> CorrectiveAction    instance (a)        # first parameter · 1 reference in 1 file
+TickIncident                    function  -> IncidentReport      instance (r)        # first parameter · 1 reference in 1 file
+UntilActionOverdue              function  -> CorrectiveAction    instance (a)        # first parameter · 1 reference in 1 file
+UntilIncidentTick               function  -> IncidentReport      instance (r)        # first parameter · 1 reference in 1 file
+UpdateIncidentPerson            function  -> IncidentPerson      instance (p)        # named in IncidentPerson's security · 3 references in 2 files
+
+## beside — a workflow stays its own type, in its tracked entity's file
+ActionLife                      workflow  -> CorrectiveAction    # it tracks CorrectiveAction; a workflow stays its own type
+IncidentLife                    workflow  -> IncidentReport      # it tracks IncidentReport; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ActionStatus                    enum      -> model/ActionStatus.osy  # from model/Actions.osy
+ActionPhase                     enum      -> model/ActionPhase.osy   # from model/Actions.osy
+CorrectiveActionAssigned        class     -> model/CorrectiveActionAssigned.osy # from model/Actions.osy
+CorrectiveActionCompleted       class     -> model/CorrectiveActionCompleted.osy # from model/Actions.osy
+CorrectiveActionOverdue         class     -> model/CorrectiveActionOverdue.osy # from model/Actions.osy
+ReviewsIncidents                policy    -> model/ReviewsIncidents.osy # from model/Incidents.osy
+ReportsIncidents                policy    -> model/ReportsIncidents.osy # from model/Incidents.osy
+ManagesIncidentSetup            policy    -> model/ManagesIncidentSetup.osy # from model/Incidents.osy
+IncidentsSetup                  class     -> model/IncidentsSetup.osy # from model/Incidents.osy
+IncidentCategory                entity    -> model/IncidentCategory.osy # from model/Incidents.osy
+IncidentSeverity                entity    -> model/IncidentSeverity.osy # from model/Incidents.osy
+IncidentStatus                  enum      -> model/IncidentStatus.osy # from model/Incidents.osy
+IncidentPhase                   enum      -> model/IncidentPhase.osy # from model/Incidents.osy
+IncidentReported                class     -> model/IncidentReported.osy # from model/Incidents.osy
+IncidentReviewStarted           class     -> model/IncidentReviewStarted.osy # from model/Incidents.osy
+IncidentClosed                  class     -> model/IncidentClosed.osy # from model/Incidents.osy
+IncidentReopened                class     -> model/IncidentReopened.osy # from model/Incidents.osy
+IncidentReportable              class     -> model/IncidentReportable.osy # from model/Incidents.osy
+IncidentAuthorityReportDue      class     -> model/IncidentAuthorityReportDue.osy # from model/Incidents.osy
+IncidentAuthorityReportOverdue  class     -> model/IncidentAuthorityReportOverdue.osy # from model/Incidents.osy
+IIncidentContacts               interface -> model/IIncidentContacts.osy # from model/Notices.osy
+IncidentNotice                  entity    -> model/IncidentNotice.osy # from model/Notices.osy
+IncidentNoticeSent              class     -> model/IncidentNoticeSent.osy # from model/Notices.osy
+IncidentNoticeAcknowledged      class     -> model/IncidentNoticeAcknowledged.osy # from model/Notices.osy
+MyIncidentsPage                 component -> model/MyIncidentsPage.osy # from model/Pages.osy
+IncidentsDeskPage               component -> model/IncidentsDeskPage.osy # from model/Pages.osy
+IncidentRegisterPage            component -> model/IncidentRegisterPage.osy # from model/Pages.osy
+IncidentSetupPage               component -> model/IncidentSetupPage.osy # from model/Pages.osy
+IncidentRows                    component -> model/IncidentRows.osy  # from model/Pages.osy
+ReportIncidentForm              component -> model/ReportIncidentForm.osy # from model/Pages.osy
+MyIncidents                     component -> model/MyIncidents.osy   # from model/Pages.osy
+IncidentDetail                  component -> model/IncidentDetail.osy # from model/Pages.osy
+IncidentsDesk                   component -> model/IncidentsDesk.osy # from model/Pages.osy
+IncidentRegisterView            component -> model/IncidentRegisterView.osy # from model/Pages.osy
+IncidentSetup                   component -> model/IncidentSetup.osy # from model/Pages.osy
+IncidentRole                    enum      -> model/IncidentRole.osy  # from model/People.osy
+IncidentTreatment               enum      -> model/IncidentTreatment.osy # from model/People.osy
+IncidentPerson                  entity    -> model/IncidentPerson.osy # from model/People.osy
+IncidentFile                    entity    -> model/IncidentFile.osy  # from model/People.osy
+IncidentPersonLine              class     -> model/IncidentPersonLine.osy # from model/Reads.osy
+IncidentFileLine                class     -> model/IncidentFileLine.osy # from model/Reads.osy
+IncidentContactLine             class     -> model/IncidentContactLine.osy # from model/Reads.osy
+IncidentActionLine              class     -> model/IncidentActionLine.osy # from model/Reads.osy
+IncidentCard                    class     -> model/IncidentCard.osy  # from model/Reads.osy
+IncidentRow                     class     -> model/IncidentRow.osy   # from model/Reads.osy
+IncidentDeskView                class     -> model/IncidentDeskView.osy # from model/Reads.osy
+MyIncidentsView                 class     -> model/MyIncidentsView.osy # from model/Reads.osy
+IncidentRegisterRow             class     -> model/IncidentRegisterRow.osy # from model/Register.osy
+IncidentFigures                 class     -> model/IncidentFigures.osy # from model/Register.osy
+
+## stays
+ActionPhase                     enum      # an enum keeps its name and place (it may type a stored field)
+ActionStatus                    enum      # an enum keeps its name and place (it may type a stored field)
+CorrectiveAction                entity    # a type of its own
+CorrectiveActionAssigned        class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.CorrectiveActionAssigned`, and its webhook name is made from it — and no migration line renames one
+CorrectiveActionCompleted       class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.CorrectiveActionCompleted`, and its webhook name is made from it — and no migration line renames one
+CorrectiveActionOverdue         class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.CorrectiveActionOverdue`, and its webhook name is made from it — and no migration line renames one
+IIncidentContacts               interface # an interface stays its own type
+IncidentActionLine              class     # a class the plan gives members stays its own type
+IncidentAuthorityReportDue      class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentAuthorityReportDue`, and its webhook name is made from it — and no migration line renames one
+IncidentAuthorityReportOverdue  class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentAuthorityReportOverdue`, and its webhook name is made from it — and no migration line renames one
+IncidentCard                    class     # a class the plan gives members stays its own type
+IncidentCategory                entity    # a type of its own
+IncidentClosed                  class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentClosed`, and its webhook name is made from it — and no migration line renames one
+IncidentContactLine             class     # kept a type of its own: your `keep` line
+IncidentDeskView                class     # a class the plan gives members stays its own type
+IncidentDetail                  component # a type of its own
+IncidentFigures                 class     # a class the plan gives members stays its own type
+IncidentFile                    entity    # a type of its own
+IncidentFileLine                class     # kept a type of its own: your `keep` line
+IncidentNotice                  entity    # a type of its own
+IncidentNoticeAcknowledged      class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentNoticeAcknowledged`, and its webhook name is made from it — and no migration line renames one
+IncidentNoticeSent              class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentNoticeSent`, and its webhook name is made from it — and no migration line renames one
+IncidentPerson                  entity    # a type of its own
+IncidentPersonLine              class     # kept a type of its own: your `keep` line
+IncidentPhase                   enum      # an enum keeps its name and place (it may type a stored field)
+IncidentRecords                 class     # a class with behaviour stays its own type
+IncidentRegisterPage            component # a type of its own
+IncidentRegisterRow             class     # kept a type of its own: your `keep` line
+IncidentRegisterView            component # a type of its own
+IncidentReopened                class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentReopened`, and its webhook name is made from it — and no migration line renames one
+IncidentReport                  entity    # a type of its own
+IncidentReportable              class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentReportable`, and its webhook name is made from it — and no migration line renames one
+IncidentReported                class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentReported`, and its webhook name is made from it — and no migration line renames one
+IncidentReview                  class     # a class with behaviour stays its own type
+IncidentReviewStarted           class     # its full name is a stored key — every event raised keeps `Osysharp.IncidentReports.IncidentReviewStarted`, and its webhook name is made from it — and no migration line renames one
+IncidentRole                    enum      # an enum keeps its name and place (it may type a stored field)
+IncidentRow                     class     # a class the plan gives members stays its own type
+IncidentRows                    component # a type of its own
+IncidentSetup                   component # a type of its own
+IncidentSetupPage               component # a type of its own
+IncidentSeverity                entity    # a type of its own
+IncidentStatus                  enum      # an enum keeps its name and place (it may type a stored field)
+IncidentTreatment               enum      # an enum keeps its name and place (it may type a stored field)
+IncidentWords                   class     # a class with behaviour stays its own type
+IncidentsDesk                   component # a type of its own
+IncidentsDeskPage               component # a type of its own
+IncidentsSetup                  class     # its full name is a stored key — `Osysharp.IncidentReports.IncidentsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+ManagesIncidentSetup            policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+MyIncidentWork                  class     # a class with behaviour stays its own type
+MyIncidents                     component # a type of its own
+MyIncidentsPage                 component # a type of its own
+MyIncidentsView                 class     # a class the plan gives members stays its own type
+ReportIncidentForm              component # a type of its own
+ReportsIncidents                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ReviewsIncidents                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ActionOverdueAt
+AuthorityWarningAt
+TickAction
+TickIncident
+UntilActionOverdue
+UntilIncidentTick
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+IncidentRows                    # drawn only by IncidentsDesk, MyIncidents
+
+## pins
+pin ActionLineOf -> IncidentActionLine
+pin AwaitingAuthorityReport -> IncidentReview
+pin EraseIncidentDataOf -> IncidentRecords
+pin IncidentCardOf -> IncidentCard
+pin IncidentDeskNow -> IncidentDeskView
+pin IncidentFiguresNow -> IncidentFigures
+pin IncidentRegister -> IncidentRecords
+pin IncidentRegisterCsv -> IncidentRecords
+pin IncidentRegisterFileLink -> IncidentRecords
+pin IncidentRowOf -> IncidentRow
+pin IncidentWhen -> IncidentWords
+pin KeepIncidentFile -> IncidentRecords
+pin MyCorrectiveActions -> MyIncidentWork
+pin MyIncidentNotices -> MyIncidentWork
+pin MyIncidentsNow -> MyIncidentsView
+pin OpenIncidents -> IncidentReview
+pin OverdueActions -> IncidentReview
+keep IncidentContactLine
+keep IncidentFileLine
+keep IncidentPersonLine
+keep IncidentRegisterRow
+internal ActionAbout
+internal ActionOverdueAt
+internal ActionsOn
+internal AuthorityWarningAt
+internal NoticeSummary
+internal TickAction
+internal TickIncident
+internal UntilActionOverdue
+internal UntilIncidentTick
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AcknowledgeIncidentNotice       notice.AcknowledgeIncidentNotice          notice.Acknowledge                        # needs a name: one word (candidate `Acknowledge`); yours
+ActionAbout                     report.ActionAbout                        report.ActionAbout
+ActionLineOf                    IncidentActionLine.ActionLineOf           IncidentActionLine.OfAction               # yours
+ActionOverdueAt                 a.OverdueAt                               a.OverdueAt
+ActionsOn                       report.ActionsOn                          report.Actions                            # yours
+AddIncidentPerson               IncidentPerson.AddIncidentPerson          IncidentPerson.Record                     # needs a name: a query verb of every entity (`Add`); yours
+AssignCorrectiveAction          CorrectiveAction.AssignCorrectiveAction   CorrectiveAction.Assign                   # needs a name: one word (candidate `Assign`); yours
+AttachIncidentFile              IncidentFile.AttachIncidentFile           IncidentFile.Attach                       # needs a name: one word (candidate `Attach`); yours
+AuthorityWarningAt              r.AuthorityWarningAt                      r.AuthorityWarningAt
+AwaitingAuthorityReport         IncidentReview.AwaitingAuthorityReport    IncidentReview.AwaitingAuthorityReport
+CancelCorrectiveAction          action.CancelCorrectiveAction             action.Cancel                             # needs a name: one word (candidate `Cancel`); yours
+CategoryToFile                  IncidentCategory.ToFile                   IncidentCategory.ForFiling                # yours
+ChangeCorrectiveAction          action.ChangeCorrectiveAction             action.Change                             # needs a name: one word (candidate `Change`); yours
+ClassifyIncident                report.ClassifyIncident                   report.Classify                           # yours
+CloseIncident                   report.CloseIncident                      report.Close                              # yours
+CompleteCorrectiveAction        action.CompleteCorrectiveAction           action.Complete                           # needs a name: one word (candidate `Complete`); yours
+ContactsToInform                p.ContactsToInform                        p.ContactsToInform
+EraseIncidentDataOf             IncidentRecords.EraseIncidentDataOf       IncidentRecords.EraseOf                   # yours
+FilesOf                         report.FilesOf                            report.Files                              # yours
+GiveStatement                   p.GiveStatement                           p.GiveStatement
+IncidentCardOf                  IncidentCard.IncidentCardOf               IncidentCard.OfReport                     # needs a name: a lone preposition (`Of`); yours
+IncidentDeskNow                 IncidentDeskView.IncidentDeskNow          IncidentDeskView.Now                      # needs a name: one word (candidate `Now`); yours
+IncidentFiguresNow              IncidentFigures.IncidentFiguresNow        IncidentFigures.Now                       # needs a name: one word (candidate `Now`); yours
+IncidentRegister                IncidentRecords.IncidentRegister          IncidentRecords.RegisterBetween           # needs a name: one word (candidate `Register`); yours
+IncidentRegisterCsv             IncidentRecords.RegisterCsv               IncidentRecords.CsvBetween                # yours
+IncidentRegisterFileLink        IncidentRecords.RegisterFileLink          IncidentRecords.FileLinkBetween           # yours
+IncidentRowOf                   IncidentRow.IncidentRowOf                 IncidentRow.OfReport                      # needs a name: a lone preposition (`Of`); yours
+IncidentWhen                    IncidentWords.IncidentWhen                IncidentWords.When                        # needs a name: one word (candidate `When`); yours
+InformAboutIncident             IncidentNotice.InformAboutIncident        IncidentNotice.Send                       # yours
+InformContacts                  about.InformContacts                      about.InformContacts
+KeepIncidentFile                IncidentRecords.KeepIncidentFile          IncidentRecords.KeepFile                  # yours
+MarkIncidentReportable          report.MarkIncidentReportable             report.MarkReportable                     # yours
+MayAddTo                        report.MayAddTo                           report.MayBeAddedTo                       # yours
+MyCorrectiveActions             MyIncidentWork.MyCorrectiveActions        MyIncidentWork.Actions                    # needs a name: another type's name (`CorrectiveActions`); yours
+MyIncidentNotices               MyIncidentWork.MyIncidentNotices          MyIncidentWork.Notices                    # needs a name: one word (candidate `Notices`); yours
+MyIncidentsNow                  MyIncidentsView.MyIncidentsNow            MyIncidentsView.Now                       # needs a name: one word (candidate `Now`); yours
+NoticeSummary                   p.NoticeSummary                           p.NoticeSummary
+NoticesOn                       report.NoticesOn                          report.Notices                            # yours
+OpenActionsOn                   report.OpenActionsOn                      report.OpenActions                        # yours
+OpenIncidents                   IncidentReview.OpenIncidents              IncidentReview.OpenReports                # yours
+OutcomeForReporter              report.OutcomeForReporter                 report.OutcomeForReporter
+OverdueActions                  IncidentReview.OverdueActions             IncidentReview.OverdueActions
+PeopleIn                        report.PeopleIn                           report.People                             # yours
+RecordAuthorityReport           report.RecordAuthorityReport              report.RecordAuthorityReport
+RecordIncidentFindings          report.RecordIncidentFindings             report.RecordFindings                     # yours
+RemoveIncidentPerson            p.RemoveIncidentPerson                    p.Retract                                 # needs a name: a query verb of every entity (`Remove`); yours
+ReopenIncident                  report.ReopenIncident                     report.Reopen                             # yours
+ReportIncident                  IncidentReport.ReportIncident             IncidentReport.Submit                     # needs a name: one word (candidate `Incident`); yours
+StartIncidentReview             report.StartIncidentReview                report.StartReview                        # yours
+TickAction                      a.TickAction                              a.Tick                                    # yours
+TickIncident                    r.TickIncident                            r.Tick                                    # yours
+UntilActionOverdue              a.UntilActionOverdue                      a.UntilOverdue                            # yours
+UntilIncidentTick               r.UntilIncidentTick                       r.UntilTick                               # yours
+UpdateIncidentPerson            p.UpdateIncidentPerson                    p.Revise                                  # needs a name: a query verb of every entity (`Update`); yours

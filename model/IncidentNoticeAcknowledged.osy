@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// Somebody told about an incident acknowledged it.
+[Event("Incident notice acknowledged")]
+public sealed class IncidentNoticeAcknowledged { public IncidentNotice Notice; }

@@ -1,0 +1,23 @@
+namespace Osysharp.IncidentReports;
+
+/// One report in a list.
+public class IncidentRow {
+  public Guid Id;
+  public string Number = "";
+  public string Title = "";
+  public string Detail = "";
+  public string Status = "";
+  public IncidentStatus State;
+  public string Severity = "";
+  public int Rank;
+  public bool Flag;
+
+  /// A report as a line in a list — "INC-00001 · Injury", "14 Jul 2026, 09:40 · The jetty · Ada Okafor".
+  internal static IncidentRow OfReport(IncidentReport r) {
+    return new IncidentRow { Id = r.Id, Number = r.Number, Title = r.Number + " · " + r.Category.Name,
+                             Detail = IncidentWords.When(r.OccurredAt) + " · " + r.Location + (r.Reporter == null ? "" : " · " + (r.Reporter.DisplayName ?? "")),
+                             Status = r.Status.Label, State = r.Status, Severity = r.Severity == null ? "" : r.Severity!.Name,
+                             Rank = r.Severity == null ? 0 : r.Severity!.Rank,
+                             Flag = r.Reportable && r.ReportedToAuthorityAt == null };
+  }
+}

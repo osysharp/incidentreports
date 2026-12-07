@@ -1,0 +1,15 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The review desk.
+[Route("/staff/incidents")] [Layout(WorkspaceFrame)] [Authorize(ReviewsIncidents)] [Render(CSR)] [Title("Incident review")]
+[Nav("Incident review", Order = 71)]
+public component IncidentsDeskPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1280px") {
+      PageHead("Incident review", subtitle: "What waits for review, what must go to an authority, and actions running late.");
+      IncidentsDesk();
+    }
+  }
+}

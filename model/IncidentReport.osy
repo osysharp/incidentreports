@@ -1,0 +1,303 @@
+// One incident report, its running number and its own clock: a reportable incident's deadline to its authority — a
+// warning before it, and word when it passes — both only while it has not been reported.
+
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// The running number on every report — INC-00001, INC-00002 … — what people quote.
+Counter IncidentNumber = new() { Start = 0, Format = $"INC-{Value:D5}" };
+
+/// One incident report. Read by its reporter and by whoever ReviewsIncidents — nobody else; filed by somebody who
+/// ReportsIncidents, as themself; never deleted. The reporter corrects the facts while it is Open; the review moves it on.
+[SuppressWarning("cost-row-rule-asked-of-every-caller")]   // the reporter's rule is asked of everyone who files one, by design
+public entity IncidentReport {
+  [Counter(IncidentNumber)] string Number;
+  /// Who filed it — stamped by `IncidentReport.Submit` from the caller, never chosen, never changed.
+  [Required, Immutable] Principal Reporter;
+  [Immutable] DateTime ReportedAt = DateTime.UtcNow;
+  [Required] DateTime OccurredAt;
+  [Required("Say what kind of incident it was.")] IncidentCategory Category;
+  IncidentSeverity? Severity;
+  [Required("Say where it happened."), MaxLength(200)] string Location;
+  [Classification(Personal.Content), Required("Describe what happened."), MaxLength(8000)] string Description;
+  /// What was done there and then — first aid given, the area closed off.
+  [Classification(Personal.Content), MaxLength(4000)] string ImmediateAction = "";
+  IncidentStatus Status = IncidentStatus.Open;
+
+  // ── the review ──
+  /// What caused it, as the review found — the reporter does not read it.
+  [MaxLength(4000)] string RootCause = "";
+  /// Internal to the reviewers: the reporter never reads them.
+  [MaxLength(8000)] string ReviewNotes = "";
+  /// What the review concluded and what changed — read by the reporter once it closes, when the app allows it.
+  [MaxLength(4000)] string Outcome = "";
+  Principal? ReviewedBy;
+  DateTime? ReviewStartedAt;
+  DateTime? ClosedAt;
+
+  // ── an authority ──
+  /// Must be reported to an authority; `AuthorityDueAt` is the deadline and `Authority` who to.
+  bool Reportable = false;
+  [MaxLength(120)] string Authority = "";
+  DateTime? AuthorityDueAt;
+  /// When it was reported, and the authority's own reference for it.
+  DateTime? ReportedToAuthorityAt;
+  [MaxLength(120)] string AuthorityReference = "";
+  /// The deadline the app was last warned about, so each warning is given once.
+  DateTime? WarnedFor;
+  /// The deadline the app was last told had passed.
+  DateTime? OverdueFor;
+  IncidentPhase Phase;          // no default — IncidentLife owns it
+
+  invariant OccurredAt <= ReportedAt.AddMinutes(5) message "An incident cannot have happened after it was reported.";
+  invariant Status != IncidentStatus.Closed || ClosedAt != null message "A closed report records when it was closed.";
+
+  security {
+    // Read: the author, and the reviewers — nobody else, in lists, counts and aggregates alike.
+    allow read when IsAuthenticated where Reporter == user;
+    allow read when ReviewsIncidents;
+    deny read ReviewNotes, RootCause when !ReviewsIncidents;
+
+    // File: only through Submit, which stamps the caller as the reporter.
+    allow create when ReportsIncidents where Reporter == user && Status == IncidentStatus.Open;
+    deny create except via Submit;
+
+    // Correct: the author, the facts only, while the report is still Open.
+    allow update when IsAuthenticated where Reporter == user && Status == IncidentStatus.Open;
+
+    // The review moves only inside the kit's own functions, whoever the caller is — and a reviewer never rewrites the
+    // facts the reporter gave.
+    allow update Status, Severity, RootCause, ReviewNotes, Outcome, ReviewedBy, ReviewStartedAt, ClosedAt, Reportable,
+                 Authority, AuthorityDueAt, ReportedToAuthorityAt, AuthorityReference when ReviewsIncidents;
+    deny update Status except via StartReview, Close, Reopen;
+    deny update ReviewedBy except via StartReview, Close;
+    deny update ReviewStartedAt except via StartReview;
+    deny update ClosedAt except via Close, Reopen;
+    deny update Severity except via Classify;
+    deny update RootCause except via RecordFindings;
+    deny update ReviewNotes except via StartReview, RecordFindings, Reopen;
+    deny update Outcome except via Close, RecordFindings;
+    deny update Reportable, Authority, AuthorityDueAt except via Classify, MarkReportable;
+    deny update ReportedToAuthorityAt, AuthorityReference except via RecordAuthorityReport;
+    deny update WarnedFor, OverdueFor;
+    // Nobody deletes a report: there is no delete rule.
+  }
+
+  /// "INC-00012 · Slip or trip" — what an action's owner reads of the report.
+  internal string ActionAbout() { return this.Number + " · " + this.Category.Name; }
+
+  /// Every action on this report, as the caller may see them — open first, then by due date.
+  internal List<CorrectiveAction> Actions() {
+    return CorrectiveAction.Include(a => a.Owner).Where(a => a.Report == this).OrderBy(a => a.Status).ThenBy(a => a.DueOn).Take(100).ToList();
+  }
+
+  /// When the app is warned about a deadline: `AuthorityWarningHours` before it.
+  internal DateTime AuthorityWarningAt() {
+    return this.AuthorityDueAt!.Value.AddHours(-App.Setting<IncidentsSetup>().AuthorityWarningHours);
+  }
+
+  /// How long until something is due — the warning, or the deadline — never below zero. Nothing is due for a report
+  /// with no deadline, or one already reported.
+  internal TimeSpan UntilTick() {
+    if (!this.Reportable || this.AuthorityDueAt == null || this.ReportedToAuthorityAt != null || this.OverdueFor == this.AuthorityDueAt) {
+      return TimeSpan.FromDays(36500);
+    }
+    var now = DateTime.UtcNow;
+    var due = this.AuthorityDueAt!.Value;
+    var warn = this.AuthorityWarningAt();
+    var at = App.Setting<IncidentsSetup>().AuthorityWarningHours > 0 && this.WarnedFor != this.AuthorityDueAt && warn < due ? warn : due;
+    return at <= now ? TimeSpan.Zero : at - now;
+  }
+
+  /// Does what is due now: the warning once per deadline, and word once when the deadline passes.
+  internal void Tick() {
+    if (!this.Reportable || this.AuthorityDueAt == null || this.ReportedToAuthorityAt != null) { return; }
+    var now = DateTime.UtcNow;
+    var due = this.AuthorityDueAt!.Value;
+    if (due <= now) {
+      if (this.OverdueFor != this.AuthorityDueAt) {
+        this.OverdueFor = this.AuthorityDueAt;
+        Raise(new IncidentAuthorityReportOverdue { Report = this });
+      }
+      return;
+    }
+    if (App.Setting<IncidentsSetup>().AuthorityWarningHours > 0 && this.WarnedFor != this.AuthorityDueAt && this.AuthorityWarningAt() <= now) {
+      this.WarnedFor = this.AuthorityDueAt;
+      Raise(new IncidentAuthorityReportDue { Report = this });
+    }
+  }
+
+  /// The notices sent about anybody in this report. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public List<IncidentNotice> Notices() {
+    return IncidentNotice.Include(n => n.Recipient).Include(n => n.About).Where(n => n.Report == this).OrderBy(n => n.SentAt).Take(100).ToList();
+  }
+
+  /// Whether the caller may add to this report — its author while it is open, a reviewer at any time.
+  internal bool MayBeAddedTo() {
+    if (ReviewsIncidents) { return true; }
+    return this.Reporter == CurrentPrincipal() && this.Status == IncidentStatus.Open;
+  }
+
+  /// The people named in this report, the hurt first, as the caller may see them.
+  public List<IncidentPerson> People() {
+    return IncidentPerson.Where(p => p.Report == this).OrderBy(p => p.Role).ThenBy(p => p.AddedAt).Take(100).ToList();
+  }
+
+  /// The files behind this report, as the caller may see them.
+  public List<IncidentFile> Files() {
+    return IncidentFile.Include(f => f.File).Where(f => f.Report == this).OrderBy(f => f.AddedAt).Take(100).ToList();
+  }
+
+  /// File an incident as the person calling. `severity`, when given, is the reporter's own view — a reviewer classifies it.
+  /// Refused, with the reason, when it is said to have happened in the future, or nothing says what happened or where.
+  [Server, Authorize(ReportsIncidents)]
+  public static IncidentReport Submit(IncidentCategory category, DateTime occurredAt, string location, string description,
+                                       string immediateAction = "", IncidentSeverity? severity = null) {
+    if (occurredAt > DateTime.UtcNow.AddMinutes(5)) { throw new ValidationException("An incident cannot have happened in the future."); }
+    if (string.IsNullOrWhiteSpace(description)) { throw new ValidationException("Describe what happened."); }
+    if (string.IsNullOrWhiteSpace(location)) { throw new ValidationException("Say where it happened."); }
+    if (!category.Active) { throw new ValidationException(category.Name + " is no longer used."); }
+    var report = new IncidentReport {
+      Reporter = CurrentPrincipal(), OccurredAt = occurredAt, Category = category, Location = location.Trim(),
+      Description = description.Trim(), ImmediateAction = immediateAction.Trim(), Severity = severity,
+    };
+    Raise(new IncidentReported { Report = report });
+    UnitOfWork.Commit();
+    return report;
+  }
+
+  /// Take a report up for review: it becomes the record, and its author can no longer change it. Reviewers only.
+  [Server, Authorize(ReviewsIncidents)]
+  public void StartReview(string notes = "") {
+    if (this.Status != IncidentStatus.Open) { throw new ValidationException(this.Number + " is " + this.Status.Label.ToLower() + ", not open."); }
+    this.Status = IncidentStatus.UnderReview;
+    this.ReviewedBy = CurrentPrincipal();
+    this.ReviewStartedAt = DateTime.UtcNow;
+    if (notes.Trim() != "") { this.ReviewNotes = notes.Trim(); }
+    Raise(new IncidentReviewStarted { Report = this });
+    UnitOfWork.Commit();
+  }
+
+  /// Classify a report: its severity, and — when the severity must be reported to an authority — the deadline, counted
+  /// from when it was reported here. A severity that needs no report leaves a deadline a reviewer set by hand as it is.
+  [Server, Authorize(ReviewsIncidents)]
+  public void Classify(IncidentSeverity severity) {
+    this.Severity = severity;
+    if (severity.ReportWithinHours != null && !this.Reportable) {
+      this.Reportable = true;
+      this.Authority = severity.Authority;
+      this.AuthorityDueAt = this.ReportedAt.AddHours(severity.ReportWithinHours.Value);
+      IncidentLife.RaiseChanged(this);
+      Raise(new IncidentReportable { Report = this });
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// A reviewer says a report must go to `authority` by `dueAt` — whatever its severity — or (`reportable` false) that it
+  /// need not after all.
+  [Server, Authorize(ReviewsIncidents)]
+  public void MarkReportable(bool reportable, string authority = "", DateTime? dueAt = null) {
+    if (this.ReportedToAuthorityAt != null) { throw new ValidationException(this.Number + " has already been reported."); }
+    if (reportable && dueAt == null) { throw new ValidationException("Say by when it must be reported."); }
+    var was = this.Reportable;
+    this.Reportable = reportable;
+    this.Authority = reportable ? authority.Trim() : "";
+    this.AuthorityDueAt = reportable ? dueAt : null;
+    IncidentLife.RaiseChanged(this);
+    if (reportable && !was) { Raise(new IncidentReportable { Report = this }); }
+    UnitOfWork.Commit();
+  }
+
+  /// Record that a report went to its authority, with the authority's own reference. Its deadline then asks nothing more.
+  [Server, Authorize(ReviewsIncidents)]
+  public void RecordAuthorityReport(string reference, DateTime? at = null) {
+    if (!this.Reportable) { throw new ValidationException(this.Number + " is not marked as reportable."); }
+    if (string.IsNullOrWhiteSpace(reference)) { throw new ValidationException("Write the authority's reference for it."); }
+    this.ReportedToAuthorityAt = at ?? DateTime.UtcNow;
+    this.AuthorityReference = reference.Trim();
+    IncidentLife.RaiseChanged(this);
+    UnitOfWork.Commit();
+  }
+
+  /// Write what the review found — the cause, and (for the reporter, once it closes) the outcome; empty leaves either as
+  /// it was. `notes` are added to the internal notes.
+  [Server, Authorize(ReviewsIncidents)]
+  public void RecordFindings(string rootCause = "", string outcome = "", string notes = "") {
+    if (rootCause.Trim() != "") { this.RootCause = rootCause.Trim(); }
+    if (outcome.Trim() != "") { this.Outcome = outcome.Trim(); }
+    if (notes.Trim() != "") { this.ReviewNotes = this.ReviewNotes == "" ? notes.Trim() : this.ReviewNotes + "\n\n" + notes.Trim(); }
+    UnitOfWork.Commit();
+  }
+
+  /// The open corrective actions on this report — what stands between it and closing.
+  public List<CorrectiveAction> OpenActions() {
+    return CorrectiveAction.Where(a => a.Report == this && a.Status == ActionStatus.Open).OrderBy(a => a.DueOn).Take(50).ToList();
+  }
+
+  /// Close a report under review, with its outcome. Refused while a corrective action on it is open (unless the app allows
+  /// it), and while it is reportable and not reported — naming what is left.
+  [Server, Authorize(ReviewsIncidents)]
+  public void Close(string outcome = "") {
+    if (this.Status != IncidentStatus.UnderReview) {
+      throw new ValidationException(this.Status == IncidentStatus.Open ? "Start the review of " + this.Number + " before closing it."
+                                                                         : this.Number + " is already closed.");
+    }
+    var open = this.OpenActions();
+    if (open.Count > 0 && !App.Setting<IncidentsSetup>().CloseWithOpenActions) {
+      throw new ValidationException(this.Number + " has actions still open: " + string.Join("; ", open.Select(a => a.What)) + ".");
+    }
+    if (this.Reportable && this.ReportedToAuthorityAt == null) {
+      throw new ValidationException(this.Number + " must be reported to " + (this.Authority == "" ? "the authority" : this.Authority) + " before it closes.");
+    }
+    if (outcome.Trim() != "") { this.Outcome = outcome.Trim(); }
+    this.Status = IncidentStatus.Closed;
+    this.ClosedAt = DateTime.UtcNow;
+    this.ReviewedBy = CurrentPrincipal();
+    Raise(new IncidentClosed { Report = this });
+    UnitOfWork.Commit();
+  }
+
+  /// Re-open a closed report for review, saying why — added to the internal notes.
+  [Server, Authorize(ReviewsIncidents)]
+  public void Reopen(string why) {
+    if (this.Status != IncidentStatus.Closed) { throw new ValidationException(this.Number + " is not closed."); }
+    if (string.IsNullOrWhiteSpace(why)) { throw new ValidationException("Say why it is re-opened."); }
+    this.Status = IncidentStatus.UnderReview;
+    this.ClosedAt = null;
+    this.ReviewNotes = (this.ReviewNotes == "" ? "" : this.ReviewNotes + "\n\n") + "Re-opened: " + why.Trim();
+    Raise(new IncidentReopened { Report = this });
+    UnitOfWork.Commit();
+  }
+
+  /// The outcome a report's author may read: the review's outcome once it is closed, when the app lets reporters read it.
+  public string OutcomeForReporter() {
+    if (this.Status != IncidentStatus.Closed || !App.Setting<IncidentsSetup>().ReportersReadOutcome) { return ""; }
+    return this.Outcome;
+  }
+}
+
+// ── its clock, as the system: a report with no deadline sleeps until one is set ─────────────────────────────────────
+
+public workflow IncidentLife {
+  Tracks    = IncidentReport.Phase;
+  Autostart = true;
+  Initial   = Watching;
+
+  /// Made reportable or not, reported, or its deadline moved — the clock is set again.
+  event Changed();
+
+  state Watching {
+    Expire { Within = this.Item.UntilTick(); Accrues = false; }
+    on Expire {
+      this.Item.Tick();
+      goto Watching;
+    }
+    on Changed { goto Watching; }
+  }
+
+  terminal success Done { }
+}
+

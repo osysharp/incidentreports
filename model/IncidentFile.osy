@@ -1,0 +1,31 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// A photo or a file behind a report — the scene, the damage, a doctor's note. Read wherever the report is.
+[SuppressWarning("cost-row-rule-asked-of-every-caller")]
+public entity IncidentFile {
+  [Required, Immutable] IncidentReport Report;
+  [Required, Immutable, Attachment] FileAsset File;
+  [Immutable, MaxLength(200)] string Name = "";
+  [Immutable] DateTime AddedAt = DateTime.UtcNow;
+  [Immutable] Principal? AddedBy;
+
+  security {
+    allow read when IsAuthenticated where Report.Reporter == user;
+    allow read when ReviewsIncidents;
+    allow create when IsAuthenticated;
+    deny create except via Attach;
+  }
+
+  /// Attach `file` — the caller's own (`IncidentRecords.KeepFile`) — to a report: its author while it is open, a reviewer at any
+  /// time. Whoever may read the report may then read the file.
+  [Server, Authorize(IsAuthenticated)]
+  public static IncidentFile Attach(IncidentReport report, FileAsset file) {
+    if (!report.MayBeAddedTo()) { throw new NotAuthorized("Only the person who filed it, while it is open, or a reviewer can add a file."); }
+    var f = new IncidentFile { Report = report, File = file, Name = file.Name, AddedBy = CurrentPrincipal() };
+    UnitOfWork.Commit();
+    return f;
+  }
+}

@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// An action was done.
+[Event("Corrective action done")]
+public sealed class CorrectiveActionCompleted { public CorrectiveAction Action; }

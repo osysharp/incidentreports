@@ -1,0 +1,54 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+
+/// One notice: what somebody named in a report was told about, who was told, when, and when they acknowledged it.
+/// Read by the person told and by reviewers; written only by the kit's functions.
+public entity IncidentNotice {
+  [Required, Immutable] IncidentReport Report;
+  [Required, Immutable] IncidentPerson About;
+  [Required, Immutable] Principal Recipient;
+  /// What they were told, as it was told — kept exactly. The report's number, when and where, the part the person had,
+  /// the injury and the care given, and the reviewer's own words.
+  [Required, Immutable, MaxLength(6000), Classification(Personal.Special)] string Summary;
+  [Immutable] Principal? SentBy;
+  [Immutable] DateTime SentAt = DateTime.UtcNow;
+  DateTime? AcknowledgedAt;
+  /// What they said back, if anything.
+  [MaxLength(2000), Classification(Personal.Content)] string Response = "";
+
+  security {
+    allow read when IsAuthenticated where Recipient == user;
+    allow read when ReviewsIncidents;
+    allow create, update when IsAuthenticated;
+    deny create except via Send;
+    deny update AcknowledgedAt, Response except via Acknowledge;
+    allow delete when ReviewsIncidents;
+    deny delete except via IncidentRecords.EraseOf;
+  }
+
+  /// Tell `recipient` about what happened to `about`, in a summary the kit writes (plus `message`, the reviewer's own
+  /// words). Telling the same person twice about the same person in a report is refused. Reviewers only.
+  [Server, Authorize(ReviewsIncidents)]
+  public static IncidentNotice Send(IncidentPerson about, Principal recipient, string message = "") {
+    if (IncidentNotice.Any(n => n.About == about && n.Recipient == recipient)) {
+      throw new ValidationException((recipient.DisplayName ?? "They") + " has already been told about " + about.Name + ".");
+    }
+    var n = new IncidentNotice { Report = about.Report, About = about, Recipient = recipient, Summary = about.NoticeSummary(message),
+                                 SentBy = CurrentPrincipal() };
+    Raise(new IncidentNoticeSent { Notice = n });
+    UnitOfWork.Commit();
+    return n;
+  }
+
+  /// Acknowledge a notice — the person told, with what they say back. Acknowledging again changes nothing.
+  [Server, Authorize(IsAuthenticated)]
+  public void Acknowledge(string response = "") {
+    if (this.Recipient != CurrentPrincipal()) { throw new NotAuthorized("Only the person told can acknowledge it."); }
+    if (this.AcknowledgedAt != null) { return; }
+    this.AcknowledgedAt = DateTime.UtcNow;
+    this.Response = response.Trim();
+    Raise(new IncidentNoticeAcknowledged { Notice = this });
+    UnitOfWork.Commit();
+  }
+}

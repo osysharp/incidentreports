@@ -1,0 +1,26 @@
+namespace Osysharp.IncidentReports;
+
+/// The desk's lists.
+public class IncidentDeskView {
+  public IncidentFigures Figures = new IncidentFigures();
+  public List<IncidentRow> Open = [];
+  public List<IncidentRow> UnderReview = [];
+  public List<IncidentRow> ToAuthority = [];
+  public List<IncidentActionLine> OverdueActions = [];
+
+  /// What the desk shows. Reviewers only.
+  [Authorize(ReviewsIncidents)]
+  public static IncidentDeskView Now() {
+    var open = IncidentReport.Include(r => r.Category).Include(r => r.Severity).Include(r => r.Reporter)
+      .Where(r => r.Status != IncidentStatus.Closed).OrderBy(r => r.ReportedAt).Take(200).ToList();
+    return new IncidentDeskView {
+      Figures = IncidentFigures.Now(),
+      Open = open.Where(r => r.Status == IncidentStatus.Open).Select(r => IncidentRow.OfReport(r)).ToList(),
+      UnderReview = open.Where(r => r.Status == IncidentStatus.UnderReview).Select(r => IncidentRow.OfReport(r)).ToList(),
+      ToAuthority = IncidentReport.Include(r => r.Category).Include(r => r.Severity).Include(r => r.Reporter)
+        .Where(r => r.Reportable && r.ReportedToAuthorityAt == null).OrderBy(r => r.AuthorityDueAt).Take(100).ToList()
+        .Select(r => IncidentRow.OfReport(r)).ToList(),
+      OverdueActions = IncidentReview.OverdueActions().Select(a => IncidentActionLine.OfAction(a)).ToList(),
+    };
+  }
+}

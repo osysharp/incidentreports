@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A report was closed by a reviewer — its reporter may be told the outcome.
+[Event("Incident closed")]
+public sealed class IncidentClosed { public IncidentReport Report; }

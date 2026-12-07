@@ -1,0 +1,11 @@
+namespace Osysharp.IncidentReports;
+
+/// The care somebody hurt received. ⚠ Appended, never inserted.
+public enum IncidentTreatment {
+  [Label("None needed")] None,
+  [Label("First aid on site")] FirstAid,
+  [Label("Sent home")] SentHome,
+  [Label("Seen by a doctor")] Doctor,
+  [Label("Taken to hospital")] Hospital,
+  [Label("Ambulance called")] Ambulance,
+}

@@ -1,0 +1,104 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The categories and severities, and adding one. In a test: `Ui.Click("Add a category"); Ui.Fill("Key", "illness")`.
+[Composable]
+[Authorize(ManagesIncidentSetup)]
+public component IncidentSetup() {
+  List<IncidentCategory> categories = [];
+  List<IncidentSeverity> severities = [];
+  bool addingCategory = false;
+  bool addingSeverity = false;
+  string key = "";
+  string name = "";
+  bool asksAboutInjury = false;
+  int rank = 1;
+  int hours = 0;
+  string authority = "";
+  string done = "";
+  string problem = "";
+
+  on mount { Load(); }
+  action Load() {
+    categories = IncidentCategory.OrderBy(c => c.SortOrder).ThenBy(c => c.Name).Take(100).ToList();
+    severities = IncidentSeverity.OrderBy(s => s.Rank).Take(50).ToList();
+  }
+  action StartCategory() { key = ""; name = ""; asksAboutInjury = false; problem = ""; addingCategory = true; }
+  action StartSeverity() { key = ""; name = ""; rank = severities.Count + 1; hours = 0; authority = ""; problem = ""; addingSeverity = true; }
+  action SaveCategory() {
+    try {
+      new IncidentCategory { Key = key.Trim().ToLower(), Name = name.Trim(), AsksAboutInjury = asksAboutInjury, SortOrder = categories.Count + 1 };
+      UnitOfWork.Commit();
+      done = $"{name.Trim()} is added."; addingCategory = false; Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action SaveSeverity() {
+    try {
+      new IncidentSeverity { Key = key.Trim().ToLower(), Name = name.Trim(), Rank = rank, ReportWithinHours = hours > 0 ? hours : null, Authority = authority.Trim() };
+      UnitOfWork.Commit();
+      done = $"{name.Trim()} is added."; addingSeverity = false; Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Toggle(IncidentCategory c) { c.Active = !c.Active; UnitOfWork.Commit(); Load(); }
+
+  render {
+    Stack(gap: 6) {
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      Stack(gap: 2) {
+        Row(gap: 2, align: Align.Center) {
+          Box(grow: 1) { SectionLabel("Categories"); }
+          Button("Add a category", onPress: StartCategory, size: Size.Sm, tone: Tone.Primary);
+        }
+        Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: UiRole.List, label: "Categories") {
+          foreach (var c in categories) {
+            Row(gap: 3, align: Align.Center, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: c.Name) {
+              Stack(gap: 0, grow: 1, minW: "0") {
+                Text(c.Name, fontWeight: FontWeight.Medium, color: c.Active ? Colors.OnSurface : Colors.TextMuted);
+                Text(c.Key + (c.AsksAboutInjury ? " · asks who was hurt" : "") + (c.Active ? "" : " · retired"), fontSize: FontSize.Caption, color: Colors.TextMuted);
+              }
+              Button(c.Active ? "Retire" : "Use again", onPress: () => Toggle(c), size: Size.Sm, tone: Tone.Ghost);
+            }
+          }
+        }
+      }
+      Stack(gap: 2) {
+        Row(gap: 2, align: Align.Center) {
+          Box(grow: 1) { SectionLabel("Severities"); }
+          Button("Add a severity", onPress: StartSeverity, size: Size.Sm, tone: Tone.Primary);
+        }
+        Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: UiRole.List, label: "Severities") {
+          foreach (var s in severities) {
+            Row(gap: 3, align: Align.Center, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: s.Name) {
+              Stack(gap: 0, grow: 1, minW: "0") {
+                Text(s.Name, fontWeight: FontWeight.Medium);
+                Text("Rank " + s.Rank + (s.ReportWithinHours == null ? " · not reported by itself" : $" · report to {s.Authority} within {s.ReportWithinHours} hours"),
+                     fontSize: FontSize.Caption, color: Colors.TextMuted);
+              }
+            }
+          }
+        }
+      }
+    }
+    if (addingCategory) {
+      Dialog("Add a category", onDismiss: () => { addingCategory = false; }) {
+        Field("Key", value: key, hint: "Short and stable — code refers to it.");
+        Field("Name", value: name);
+        Checkbox("Ask who was hurt", value: asksAboutInjury);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) { Button("Add it", onPress: SaveCategory, tone: Tone.Primary); }
+      }
+    }
+    if (addingSeverity) {
+      Dialog("Add a severity", onDismiss: () => { addingSeverity = false; }) {
+        Field("Key", value: key);
+        Field("Name", value: name);
+        NumberField("Rank", value: rank, min: 0, max: 100);
+        NumberField("Report to an authority within (hours)", value: hours, min: 0, hint: "0 when it is not reported by itself.");
+        Field("Reported to", value: authority);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) { Button("Add it", onPress: SaveSeverity, tone: Tone.Primary); }
+      }
+    }
+  }
+}

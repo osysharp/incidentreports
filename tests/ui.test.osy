@@ -34,7 +34,7 @@ void a_cook_reports_a_burn_with_who_was_hurt_and_a_photo() {
 [Test(Camp)]
 [runas(Pia)]
 void a_parent_reads_what_happened_to_her_son_and_acknowledges_it() {
-  runas(Dana) { InformAboutIncident(Named("The jetty", "Milo Varga"), Pia, "He was fine and went back to canoeing."); }
+  runas(Dana) { IncidentNotice.Send(Named("The jetty", "Milo Varga"), Pia, "He was fine and went back to canoeing."); }
   Ui.Viewport(1280, 900);
   Ui.SignInAs(Pia);
   Ui.Visit("/incidents");
@@ -51,7 +51,7 @@ void a_parent_reads_what_happened_to_her_son_and_acknowledges_it() {
 [Test(Camp)]
 [runas(Ben)]
 void a_witness_writes_his_statement_and_an_owner_marks_an_action_done() {
-  runas(Dana) { AssignCorrectiveAction(At("Canoe dock"), "Check every buoyancy aid", Ben, new DateOnly(2026, 7, 16)); }
+  runas(Dana) { CorrectiveAction.Assign(At("Canoe dock"), "Check every buoyancy aid", Ben, new DateOnly(2026, 7, 16)); }
   Ui.Viewport(1280, 1000);
   Ui.SignInAs(Ben);
   Ui.Visit("/incidents");
@@ -102,7 +102,7 @@ void the_director_reviews_a_report_sets_an_action_and_tells_the_parent() {
 [Test(Camp)]
 [runas(Dana)]
 void the_register_lists_the_month_and_exports_it() {
-  runas(Dana) { ClassifyIncident(At("The jetty"), Sev("major")); }
+  runas(Dana) { At("The jetty").Classify(Sev("major")); }
   Ui.Viewport(1440, 900);
   Ui.SignInAs(Dana);
   Ui.Visit("/staff/incidents/register");

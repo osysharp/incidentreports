@@ -1,0 +1,255 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+using Osysharp.Ui;
+
+/// One report: what happened, the people in it, the files — and, for a reviewer, the review: classify, findings,
+/// actions, telling people, the authority, closing. `onChanged` hears anything done here.
+[Composable]
+public component IncidentDetail(Guid report, Action onChanged, bool heading = false) {
+  IncidentCard card = new IncidentCard();
+  List<IncidentSeverity> severities = [];
+  string done = "";
+  string problem = "";
+  // adding a person
+  bool adding = false;
+  string personName = "";
+  IncidentRole personRole = IncidentRole.Witness;
+  string personInjury = "";
+  IncidentTreatment personCare = IncidentTreatment.None;
+  // the review
+  IncidentSeverity? severity = null;
+  string cause = "";
+  string outcome = "";
+  bool assigning = false;
+  string actionWhat = "";
+  Principal? actionOwner = null;
+  List<Principal> staff = [];
+  DateOnly? actionDue = null;
+  bool toAuthority = false;
+  string authorityRef = "";
+  string authorityName = "";
+  DateTime authorityDue = DateTime.UtcNow.AddDays(1);
+  bool reopening = false;
+  string why = "";
+
+  on mount { Load(); }
+  action Load() {
+    card = IncidentCard.OfReport(report);
+    if (card.Review) {
+      severities = IncidentSeverity.Where(s => s.Active).OrderBy(s => s.Rank).Take(20).ToList();
+      cause = card.RootCause;
+      outcome = card.Outcome;
+    }
+  }
+  action Changed(string what) { done = what; problem = ""; Load(); onChanged(); }
+  action Fail(Exception ex) { problem = ex.Message; }
+  action Took(UploadedFile f) {
+    try { IncidentFile.Attach(IncidentReport.Single(r => r.Id == report), IncidentRecords.KeepFile(f)); Changed("The file is added."); } catch (Exception ex) { Fail(ex); }
+  }
+  action AddPerson() {
+    try {
+      IncidentPerson.Record(IncidentReport.Single(r => r.Id == report), personRole, null, personName, personInjury, personCare);
+      adding = false; personName = ""; personInjury = "";
+      Changed("They are added.");
+    } catch (Exception ex) { Fail(ex); }
+  }
+  action StartReview() { try { IncidentReport.Single(r => r.Id == report).StartReview(); Changed("The review has started."); } catch (Exception ex) { Fail(ex); } }
+  action Classify() {
+    if (severity == null) { problem = "Choose a severity."; return; }
+    try { IncidentReport.Single(r => r.Id == report).Classify(severity!); Changed($"Classified as {severity!.Name}."); } catch (Exception ex) { Fail(ex); }
+  }
+  action SaveFindings() {
+    try { IncidentReport.Single(r => r.Id == report).RecordFindings(cause, outcome); Changed("The findings are kept."); } catch (Exception ex) { Fail(ex); }
+  }
+  action StartAssign() {
+    staff = Principal.Where(p => p.DisplayName != null).OrderBy(p => p.DisplayName).Take(200).ToList();
+    actionWhat = ""; actionOwner = null; actionDue = null; assigning = true; problem = "";
+  }
+  action Assign() {
+    if (actionOwner == null || actionDue == null) { problem = "Say who does it and by when."; return; }
+    try { CorrectiveAction.Assign(IncidentReport.Single(r => r.Id == report), actionWhat, actionOwner!, actionDue!.Value); assigning = false; Changed("The action is set."); }
+    catch (Exception ex) { Fail(ex); }
+  }
+  action Tell(IncidentPersonLine p, IncidentContactLine c) {
+    try { IncidentNotice.Send(IncidentPerson.Single(x => x.Id == p.Id), Principal.Single(x => x.Id == c.Id)); Changed($"{c.Name} is told about {p.Name}."); }
+    catch (Exception ex) { Fail(ex); }
+  }
+  action StartAuthority() { toAuthority = true; authorityRef = ""; authorityName = ""; authorityDue = DateTime.UtcNow.AddDays(1); problem = ""; }
+  action RecordAuthority() {
+    try { IncidentReport.Single(r => r.Id == report).RecordAuthorityReport(authorityRef); toAuthority = false; Changed("The report to the authority is recorded."); }
+    catch (Exception ex) { Fail(ex); }
+  }
+  action MarkReportable() {
+    try { IncidentReport.Single(r => r.Id == report).MarkReportable(true, authorityName, authorityDue); toAuthority = false; Changed("It must now be reported."); }
+    catch (Exception ex) { Fail(ex); }
+  }
+  action Close() {
+    try { IncidentReport.Single(r => r.Id == report).Close(outcome); Changed("The report is closed."); } catch (Exception ex) { Fail(ex); }
+  }
+  action Reopen() {
+    try { IncidentReport.Single(r => r.Id == report).Reopen(why); reopening = false; Changed("The report is re-opened."); } catch (Exception ex) { Fail(ex); }
+  }
+
+  render {
+    Stack(gap: 5, role: UiRole.Region, label: card.Number) {
+      if (heading) {
+        Stack(gap: 0) {
+          Text(card.Number + " · " + card.Category, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+          Text(card.When + " · " + card.Where, fontSize: FontSize.Caption, color: Colors.TextMuted);
+        }
+      }
+      Row(gap: 2, wrap: Wrapping.Wrap) {
+        Badge(card.Status.Label, tone: card.Status == IncidentStatus.Closed ? Tone.Success : card.Status == IncidentStatus.UnderReview ? Tone.Primary : Tone.Warning);
+        if (card.Severity != "") { Badge(card.Severity, tone: Tone.Ghost); }
+        if (card.AuthorityLine != "") { Badge(card.AuthorityLine, tone: card.AuthorityOverdue ? Tone.Danger : card.AwaitingAuthority ? Tone.Warning : Tone.Success); }
+      }
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      Stack(gap: 1) {
+        SectionLabel("What happened");
+        Text(card.Description, whiteSpace: WhiteSpace.PreWrap);
+        if (card.ImmediateAction != "") { Text("Done there and then: " + card.ImmediateAction, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+        Text("Reported by " + card.ReportedBy, fontSize: FontSize.Caption, color: Colors.TextMuted);
+      }
+      if (card.Outcome != "" && !card.Review) {
+        Stack(gap: 1, p: 4, bg: Colors.Success.Subtle, rounded: Radius.Md) {
+          Text("What changed", fontWeight: FontWeight.Semibold);
+          Text(card.Outcome);
+        }
+      }
+      Stack(gap: 2) {
+        Row(gap: 2, align: Align.Center) {
+          Box(grow: 1) { SectionLabel("People"); }
+          if (card.CanAdd) { Button("Add a person", onPress: () => { adding = true; }, size: Size.Sm, tone: Tone.Ghost); }
+        }
+        Stack(gap: 2, role: (card.People.Count == 0) ? UiRole.Group : UiRole.List, label: "People") {
+          if (card.People.Count == 0) { Text("Nobody named yet.", color: Colors.TextMuted); }
+          foreach (var p in card.People) {
+            Stack(gap: 1, p: 3, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Md, role: UiRole.ListItem, label: p.Name) {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                Text(p.Name, fontWeight: FontWeight.Medium, grow: 1);
+                Badge(p.Role, tone: p.Hurt ? Tone.Danger : Tone.Ghost);
+              }
+              if (p.Injury != "") { Text("Injury: " + p.Injury, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+              if (p.Care != "") { Text("Care: " + p.Care, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+              if (p.Statement != "") { Text("“" + p.Statement + "”", fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+              foreach (var t in p.Told) { Text("Told: " + t, fontSize: FontSize.Caption, color: Colors.TextMuted); }
+              if (p.ToTell.Count > 0 && card.Status != IncidentStatus.Closed) {
+                Row(gap: 2, wrap: Wrapping.Wrap) {
+                  foreach (var c in p.ToTell) { Button("Tell " + c.Name, onPress: () => Tell(p, c), size: Size.Sm, tone: Tone.Primary); }
+                }
+              }
+            }
+          }
+        }
+      }
+      Stack(gap: 2) {
+        SectionLabel("Photos and files");
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          if (card.Files.Count == 0) { Text("None.", color: Colors.TextMuted); }
+          foreach (var f in card.Files) {
+            Link(fileAsset: f.File, color: Colors.Primary, fontSize: FontSize.Caption, fontWeight: FontWeight.Semibold) { Text(f.Name); }
+          }
+        }
+        if (card.CanAdd) {
+          Upload(privately: true, accept: "image/*,video/*,application/pdf", onUploaded: Took) {
+            Row(gap: 2, align: Align.Center, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md) {
+              Text("Add a photo", fontWeight: FontWeight.Medium, color: Colors.Primary);
+            }
+          }
+        }
+      }
+      if (card.Review) {
+        Stack(gap: 4, p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, role: UiRole.Region, label: "The review") {
+          SectionLabel("The review");
+          if (card.Status == IncidentStatus.Open) { Row() { Button("Start the review", onPress: StartReview, tone: Tone.Primary, size: Size.Sm); } }
+          Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+            Box(w: "240px") { Dropdown("Severity", value: severity, options: severities, placeholder: card.Severity == "" ? "Choose" : card.Severity) { s => Text(s.Name); } }
+            Button("Classify", onPress: Classify, size: Size.Sm);
+          }
+          if (card.ReviewNotes != "") { Text("Notes: " + card.ReviewNotes, fontSize: FontSize.Caption, color: Colors.TextSecondary, whiteSpace: WhiteSpace.PreWrap); }
+          TextAreaField("What caused it", value: cause, rows: 2);
+          TextAreaField("Outcome — what the reporter reads once it closes", value: outcome, rows: 2);
+          Row(gap: 2, justify: Justify.End) { Button("Keep the findings", onPress: SaveFindings, size: Size.Sm); }
+          Stack(gap: 2) {
+            Row(gap: 2, align: Align.Center) {
+              Box(grow: 1) { SectionLabel("Corrective actions"); }
+              if (card.Status != IncidentStatus.Closed) { Button("Add an action", onPress: StartAssign, size: Size.Sm, tone: Tone.Ghost); }
+            }
+            Stack(gap: 0, role: (card.Actions.Count == 0) ? UiRole.Group : UiRole.List, label: "Corrective actions") {
+              if (card.Actions.Count == 0) { Text("None yet.", color: Colors.TextMuted); }
+              foreach (var a in card.Actions) {
+                Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: a.What) {
+                  Stack(gap: 0, grow: 1, minW: "0") {
+                    Text(a.What, fontWeight: FontWeight.Medium);
+                    Text(a.Owner + " · due " + a.Due + (a.Note != "" ? " · " + a.Note : ""), fontSize: FontSize.Caption, color: a.Overdue ? Colors.Danger : Colors.TextMuted);
+                  }
+                  Badge(a.Overdue ? "Overdue" : a.Status, tone: a.Overdue ? Tone.Danger : a.Open ? Tone.Warning : Tone.Success);
+                }
+              }
+            }
+          }
+          Row(gap: 2, wrap: Wrapping.Wrap, justify: Justify.End) {
+            if (card.AwaitingAuthority) { Button("Record the report to the authority", onPress: StartAuthority, size: Size.Sm); }
+            if (card.AuthorityLine == "" && card.Status != IncidentStatus.Closed) { Button("Must be reported", onPress: StartAuthority, size: Size.Sm, tone: Tone.Ghost); }
+            if (card.Status == IncidentStatus.UnderReview) { Button("Close the report", onPress: Close, size: Size.Sm, tone: Tone.Primary); }
+            if (card.Status == IncidentStatus.Closed) { Button("Re-open", onPress: () => { reopening = true; why = ""; }, size: Size.Sm, tone: Tone.Ghost); }
+          }
+        }
+      }
+    }
+    if (adding) {
+      Dialog("Add a person", onDismiss: () => { adding = false; }, subtitle: "Somebody hurt, involved, or who saw it.") {
+        Field("Their name", value: personName);
+        Dropdown("Their part", value: personRole, options: IncidentRole.Members) { r => Text(r.Label); }
+        if (personRole == IncidentRole.Injured) {
+          Field("The injury", value: personInjury);
+          Dropdown("Care given", value: personCare, options: IncidentTreatment.Members) { t => Text(t.Label); }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: () => { adding = false; }, tone: Tone.Ghost);
+          Button("Add them", onPress: AddPerson, tone: Tone.Primary);
+        }
+      }
+    }
+    if (assigning) {
+      Dialog("Add an action", onDismiss: () => { assigning = false; }, subtitle: "What will stop it happening again — who does it, by when.") {
+        Field("What is to be done", value: actionWhat);
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "220px") { Dropdown("Who does it", value: actionOwner, options: staff, placeholder: "Choose") { p => Text(p.DisplayName ?? ""); } }
+          Box(w: "200px") { DatePicker("Due", value: actionDue); }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: () => { assigning = false; }, tone: Tone.Ghost);
+          Button("Set the action", onPress: Assign, tone: Tone.Primary);
+        }
+      }
+    }
+    if (toAuthority) {
+      Dialog(card.AwaitingAuthority ? "Reported to the authority" : "Must be reported", onDismiss: () => { toAuthority = false; },
+             subtitle: card.AwaitingAuthority ? card.AuthorityLine : "To whom, and by when.") {
+        if (card.AwaitingAuthority) {
+          Field("The authority's reference", value: authorityRef);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2, justify: Justify.End) { Button("Record it", onPress: RecordAuthority, tone: Tone.Primary); }
+        } else {
+          Field("Reported to", value: authorityName, placeholder: "The authority");
+          DateTimePicker("By", value: authorityDue);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2, justify: Justify.End) { Button("Mark it", onPress: MarkReportable, tone: Tone.Primary); }
+        }
+      }
+    }
+    if (reopening) {
+      Dialog("Re-open " + card.Number, onDismiss: () => { reopening = false; }) {
+        Field("Why", value: why);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) { Button("Re-open it", onPress: Reopen, tone: Tone.Primary); }
+      }
+    }
+  }
+}

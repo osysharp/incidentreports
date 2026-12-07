@@ -1,0 +1,8 @@
+namespace Osysharp.IncidentReports;
+
+/// Where an action stands. ⚠ Appended, never inserted.
+public enum ActionStatus {
+  [Label("Open")] Open,
+  [Label("Done")] Done,
+  [Label("Cancelled")] Cancelled,
+}

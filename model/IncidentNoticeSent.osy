@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// Somebody was told about an incident — the moment to send them the mail or the message that says so.
+[Event("Incident notice sent")]
+public sealed class IncidentNoticeSent { public IncidentNotice Notice; }

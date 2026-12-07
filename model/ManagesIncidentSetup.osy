@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// THE SEAM — who decides the categories and severities. Whoever reviews, until the app narrows it:
+/// `policy ManagesIncidentSetup => IsAdmin;`.
+virtual policy ManagesIncidentSetup => ReviewsIncidents;

@@ -1,0 +1,4 @@
+namespace Osysharp.IncidentReports;
+
+/// THE SEAM — who may file a report. Anybody signed in, until the app narrows it: `policy ReportsIncidents => IsStaff;`.
+virtual policy ReportsIncidents => IsAuthenticated;

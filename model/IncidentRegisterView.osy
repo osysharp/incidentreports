@@ -1,0 +1,44 @@
+namespace Osysharp.IncidentReports;
+
+using Osysharp.Ui;
+
+/// The register for a period, and its CSV. In a test: `Ui.Fill("From", "2026-07-01"); Ui.Click("Show")`.
+[Composable]
+[Authorize(ReviewsIncidents)]
+public component IncidentRegisterView() {
+  DateOnly? from = null;
+  DateOnly? to = null;
+  List<IncidentRegisterRow> rows = [];
+  string link = "";
+
+  on mount {
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    from = today.AddDays(-30);
+    to = today;
+    Load();
+  }
+  action Load() { rows = IncidentRecords.RegisterBetween(from ?? DateOnly.FromDateTime(DateTime.UtcNow), to ?? DateOnly.FromDateTime(DateTime.UtcNow)); link = ""; }
+  action Export() { link = IncidentRecords.FileLinkBetween(from ?? DateOnly.FromDateTime(DateTime.UtcNow), to ?? DateOnly.FromDateTime(DateTime.UtcNow)); }
+
+  render {
+    Stack(gap: 4) {
+      Row(gap: 3, align: Align.End, wrap: Wrapping.Wrap) {
+        Box(w: "200px") { DatePicker("From", value: from); }
+        Box(w: "200px") { DatePicker("To", value: to); }
+        Button("Show", onPress: Load, size: Size.Sm);
+        Button("Export as CSV", onPress: Export, size: Size.Sm, tone: Tone.Ghost);
+        if (link != "") { TextLink("Download the register", to: link); }
+      }
+      DataGrid(label: "Register", rows: rows, columns: [
+        new GridColumn<IncidentRegisterRow> { Name = "Number", Label = "No.", Value = r => r.Number, Width = 110 },
+        new GridColumn<IncidentRegisterRow> { Name = "When", Label = "When", Value = r => IncidentWords.When(r.OccurredAt), Width = 170 },
+        new GridColumn<IncidentRegisterRow> { Name = "Category", Label = "Category", Value = r => r.Category, Width = 150 },
+        new GridColumn<IncidentRegisterRow> { Name = "Severity", Label = "Severity", Value = r => r.Severity, Width = 110 },
+        new GridColumn<IncidentRegisterRow> { Name = "Where", Label = "Where", Value = r => r.Location, Width = 160 },
+        new GridColumn<IncidentRegisterRow> { Name = "Hurt", Label = "Hurt", Value = r => r.Hurt, Width = 220 },
+        new GridColumn<IncidentRegisterRow> { Name = "Status", Label = "Status", Value = r => r.Status, Width = 120 },
+        new GridColumn<IncidentRegisterRow> { Name = "Authority", Label = "Authority", Value = r => r.Authority, Width = 220 },
+      ]);
+    }
+  }
+}

@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A reportable incident's deadline passed and it has not been reported.
+[Event("Incident overdue to an authority")]
+public sealed class IncidentAuthorityReportOverdue { public IncidentReport Report; }

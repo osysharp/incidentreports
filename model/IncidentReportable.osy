@@ -1,0 +1,5 @@
+namespace Osysharp.IncidentReports;
+
+/// A report became reportable to an authority, by its severity or by a reviewer — `Report.AuthorityDueAt` is the deadline.
+[Event("Incident reportable")]
+public sealed class IncidentReportable { public IncidentReport Report; }
