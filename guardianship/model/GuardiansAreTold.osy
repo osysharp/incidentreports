@@ -8,6 +8,6 @@ using Osysharp.Guardianship;
 /// naming them is told to. Found by the incident kit; nothing is wired.
 public class GuardiansAreTold : IIncidentContacts {
   public List<Principal> ContactsFor(Principal person) {
-    return GuardiansOf(person).Select(g => g.Guardian).ToList();
+    return Family.GuardiansOf(person).Select(g => g.Guardian).ToList();
   }
 }

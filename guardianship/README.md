@@ -3,7 +3,7 @@
 The people who look after somebody are the ones told when they are named in an incident. In an app using
 [Osysharp.IncidentReports](https://github.com/osysharp) and [Osysharp.Guardianship](https://github.com/osysharp), a
 child's guardians — acting for them or kept informed, not one whose link has ended — are offered on the review desk
-("Tell Maya Ortiz"), told in one call (`InformContacts`), read what they were told and acknowledge it.
+("Tell Maya Ortiz"), told in one call (`p.InformContacts()`), read what they were told and acknowledge it.
 
 ## Use it
 
@@ -36,10 +36,10 @@ using Osysharp.IncidentReports;
 [Test(Training)]
 [runas(Wendy)]
 void a_players_guardians_acting_or_kept_informed_are_who_is_told() {
-  Assert.Equal(["Maya Ortiz", "Tom Ortiz"], ContactsToInform(Sam()).Select(p => p.DisplayName).ToList());
-  var sent = InformContacts(Sam(), "He was able to walk to the car.");
+  Assert.Equal(["Maya Ortiz", "Tom Ortiz"], Sam().ContactsToInform().Select(p => p.DisplayName).ToList());
+  var sent = Sam().InformContacts("He was able to walk to the car.");
   Assert.Equal(2, sent.Count);
-  Assert.Equal(0, InformContacts(Sam()).Count);
+  Assert.Equal(0, Sam().InformContacts().Count);
 }
 ```
 
@@ -54,13 +54,13 @@ using Osysharp.IncidentReports;
 [Test(Training)]
 [runas(Maya)]
 void a_guardian_reads_what_she_was_told_and_acknowledges_it_and_never_reads_the_report() {
-  runas(Wendy) { InformContacts(Sam()); }
-  var mine = MyIncidentNotices();
+  runas(Wendy) { Sam().InformContacts(); }
+  var mine = MyIncidentWork.Notices();
   Assert.Equal(1, mine.Count);
   Assert.Contains("Injury: Sprained right ankle", mine[0].Summary);
   Assert.Equal(0, IncidentReport.Count());
-  AcknowledgeIncidentNotice(mine[0], "Thanks — we are seeing the doctor tomorrow.");
-  Assert.NotNull(MyIncidentNotices()[0].AcknowledgedAt);
+  mine[0].Acknowledge("Thanks — we are seeing the doctor tomorrow.");
+  Assert.NotNull(MyIncidentWork.Notices()[0].AcknowledgedAt);
 }
 ```
 
