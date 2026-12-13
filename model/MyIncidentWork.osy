@@ -6,20 +6,20 @@ using Osysharp.Identity;
 public static class MyIncidentWork {
   /// The caller's own reports, newest first.
   public static List<IncidentReport> Reports() {
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     return IncidentReport.Include(r => r.Category).Include(r => r.Severity).Where(r => r.Reporter == me)
       .OrderByDescending(r => r.ReportedAt).Take(100).ToList();
   }
 
   /// The caller's own open actions, soonest due first.
   public static List<CorrectiveAction> Actions() {
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     return CorrectiveAction.Where(a => a.Owner == me && a.Status == ActionStatus.Open).OrderBy(a => a.DueOn).Take(100).ToList();
   }
 
   /// The notices sent to the caller, the ones still to acknowledge first.
   public static List<IncidentNotice> Notices() {
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     return IncidentNotice.Where(n => n.Recipient == me).OrderBy(n => n.AcknowledgedAt != null).ThenByDescending(n => n.SentAt).Take(100).ToList();
   }
 }

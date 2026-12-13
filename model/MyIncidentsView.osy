@@ -12,7 +12,7 @@ public class MyIncidentsView {
   public List<IncidentPerson> Statements = [];
 
   public static MyIncidentsView Now() {
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     return new MyIncidentsView {
       Reports = ReportsIncidents,
       Filed = MyIncidentWork.Reports().Select(r => IncidentRow.OfReport(r)).ToList(),

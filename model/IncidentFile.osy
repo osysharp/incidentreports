@@ -24,7 +24,7 @@ public entity IncidentFile {
   [Server, Authorize(IsAuthenticated)]
   public static IncidentFile Attach(IncidentReport report, FileAsset file) {
     if (!report.MayBeAddedTo()) { throw new NotAuthorized("Only the person who filed it, while it is open, or a reviewer can add a file."); }
-    var f = new IncidentFile { Report = report, File = file, Name = file.Name, AddedBy = CurrentPrincipal() };
+    var f = new IncidentFile { Report = report, File = file, Name = file.Name, AddedBy = Principal.Current() };
     UnitOfWork.Commit();
     return f;
   }

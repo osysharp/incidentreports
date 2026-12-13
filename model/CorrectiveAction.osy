@@ -40,7 +40,7 @@ public entity CorrectiveAction {
     if (report.Status == IncidentStatus.Closed) { throw new ValidationException(report.Number + " is closed — re-open it to add an action."); }
     if (string.IsNullOrWhiteSpace(what)) { throw new ValidationException("Say what is to be done."); }
     var a = new CorrectiveAction { Report = report, About = report.ActionAbout(), What = what.Trim(), Owner = owner, DueOn = dueOn,
-                                   SetBy = CurrentPrincipal() };
+                                   SetBy = Principal.Current() };
     Raise(new CorrectiveActionAssigned { Action = a });
     UnitOfWork.Commit();
     return a;
@@ -63,11 +63,11 @@ public entity CorrectiveAction {
   /// Mark an action done, with what was done — its owner, or a reviewer.
   [Server, Authorize(IsAuthenticated)]
   public void Complete(string note) {
-    if (this.Owner != CurrentPrincipal() && !ReviewsIncidents) { throw new NotAuthorized("Only its owner or a reviewer can mark an action done."); }
+    if (this.Owner != Principal.Current() && !ReviewsIncidents) { throw new NotAuthorized("Only its owner or a reviewer can mark an action done."); }
     if (this.Status != ActionStatus.Open) { throw new ValidationException("That action is already " + this.Status.Label.ToLower() + "."); }
     if (string.IsNullOrWhiteSpace(note)) { throw new ValidationException("Say what was done."); }
     this.Status = ActionStatus.Done;
-    this.DoneBy = CurrentPrincipal();
+    this.DoneBy = Principal.Current();
     this.DoneAt = DateTime.UtcNow;
     this.DoneNote = note.Trim();
     ActionLife.RaiseChanged(this);
@@ -81,7 +81,7 @@ public entity CorrectiveAction {
     if (this.Status != ActionStatus.Open) { throw new ValidationException("That action is already " + this.Status.Label.ToLower() + "."); }
     if (string.IsNullOrWhiteSpace(why)) { throw new ValidationException("Say why it is called off."); }
     this.Status = ActionStatus.Cancelled;
-    this.DoneBy = CurrentPrincipal();
+    this.DoneBy = Principal.Current();
     this.DoneAt = DateTime.UtcNow;
     this.DoneNote = why.Trim();
     ActionLife.RaiseChanged(this);

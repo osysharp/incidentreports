@@ -95,7 +95,7 @@ public entity IncidentPerson {
       throw new ValidationException(shown + " is already in this report as " + role.Label.ToLower() + ".");
     }
     var p = new IncidentPerson { Report = report, Person = person, Name = shown, Role = role, Injury = injury.Trim(),
-                                 Treatment = treatment, TreatmentNote = treatmentNote.Trim(), AddedBy = CurrentPrincipal() };
+                                 Treatment = treatment, TreatmentNote = treatmentNote.Trim(), AddedBy = Principal.Current() };
     UnitOfWork.Commit();
     return p;
   }
@@ -126,7 +126,7 @@ public entity IncidentPerson {
   /// taking it down for them. A new statement replaces the last one, and says who wrote it and when.
   [Server, Authorize(IsAuthenticated)]
   public void GiveStatement(string statement) {
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     // The person themself reads their own row and never the report, so their own statement asks nothing of it.
     var own = this.Person != null && this.Person == me;
     if (!own && !this.Report.MayBeAddedTo()) { throw new NotAuthorized("Only the person themself, the report's author or a reviewer can write a statement."); }

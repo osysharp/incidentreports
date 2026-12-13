@@ -138,7 +138,7 @@ public entity IncidentReport {
   /// Whether the caller may add to this report — its author while it is open, a reviewer at any time.
   internal bool MayBeAddedTo() {
     if (ReviewsIncidents) { return true; }
-    return this.Reporter == CurrentPrincipal() && this.Status == IncidentStatus.Open;
+    return this.Reporter == Principal.Current() && this.Status == IncidentStatus.Open;
   }
 
   /// The people named in this report, the hurt first, as the caller may see them.
@@ -161,7 +161,7 @@ public entity IncidentReport {
     if (string.IsNullOrWhiteSpace(location)) { throw new ValidationException("Say where it happened."); }
     if (!category.Active) { throw new ValidationException(category.Name + " is no longer used."); }
     var report = new IncidentReport {
-      Reporter = CurrentPrincipal(), OccurredAt = occurredAt, Category = category, Location = location.Trim(),
+      Reporter = Principal.Current(), OccurredAt = occurredAt, Category = category, Location = location.Trim(),
       Description = description.Trim(), ImmediateAction = immediateAction.Trim(), Severity = severity,
     };
     Raise(new IncidentReported { Report = report });
@@ -174,7 +174,7 @@ public entity IncidentReport {
   public void StartReview(string notes = "") {
     if (this.Status != IncidentStatus.Open) { throw new ValidationException(this.Number + " is " + this.Status.Label.ToLower() + ", not open."); }
     this.Status = IncidentStatus.UnderReview;
-    this.ReviewedBy = CurrentPrincipal();
+    this.ReviewedBy = Principal.Current();
     this.ReviewStartedAt = DateTime.UtcNow;
     if (notes.Trim() != "") { this.ReviewNotes = notes.Trim(); }
     Raise(new IncidentReviewStarted { Report = this });
@@ -255,7 +255,7 @@ public entity IncidentReport {
     if (outcome.Trim() != "") { this.Outcome = outcome.Trim(); }
     this.Status = IncidentStatus.Closed;
     this.ClosedAt = DateTime.UtcNow;
-    this.ReviewedBy = CurrentPrincipal();
+    this.ReviewedBy = Principal.Current();
     Raise(new IncidentClosed { Report = this });
     UnitOfWork.Commit();
   }

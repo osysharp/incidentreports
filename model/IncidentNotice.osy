@@ -35,7 +35,7 @@ public entity IncidentNotice {
       throw new ValidationException((recipient.DisplayName ?? "They") + " has already been told about " + about.Name + ".");
     }
     var n = new IncidentNotice { Report = about.Report, About = about, Recipient = recipient, Summary = about.NoticeSummary(message),
-                                 SentBy = CurrentPrincipal() };
+                                 SentBy = Principal.Current() };
     Raise(new IncidentNoticeSent { Notice = n });
     UnitOfWork.Commit();
     return n;
@@ -44,7 +44,7 @@ public entity IncidentNotice {
   /// Acknowledge a notice — the person told, with what they say back. Acknowledging again changes nothing.
   [Server, Authorize(IsAuthenticated)]
   public void Acknowledge(string response = "") {
-    if (this.Recipient != CurrentPrincipal()) { throw new NotAuthorized("Only the person told can acknowledge it."); }
+    if (this.Recipient != Principal.Current()) { throw new NotAuthorized("Only the person told can acknowledge it."); }
     if (this.AcknowledgedAt != null) { return; }
     this.AcknowledgedAt = DateTime.UtcNow;
     this.Response = response.Trim();
